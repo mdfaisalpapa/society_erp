@@ -8,6 +8,7 @@ frappe.ready(function () {
     const $searchInput = $("#committee-search-input");
     const $switchPending = $("#switch-pending-only");
     const $selectResolutionFilter = $("#select-resolution-filter");
+    const $selectFlatFilter = $("#select-flat-filter");
     const $filterResGroup = $("#filter-resolutions-group");
     const $filterPendingSwitchGroup = $("#filter-pending-switch-group");
     const $alert = $("#committee-alert");
@@ -1974,14 +1975,54 @@ frappe.ready(function () {
         $cont.html(html);
     }
 
+    function populateFlatFilter() {
+        const currentVal = $selectFlatFilter.val() || "";
+        const flatSet = new Set();
+        const addFlat = (val) => {
+            if (val && typeof val === "string" && val.trim()) {
+                flatSet.add(val.trim());
+            }
+        };
+        (committeeData.tenants || []).forEach(x => addFlat(x.flat));
+        (committeeData.vehicles || []).forEach(x => addFlat(x.flat));
+        (committeeData.work_permits || []).forEach(x => addFlat(x.flat_number));
+        (committeeData.family || []).forEach(x => addFlat(x.parent_flat));
+        (committeeData.pets || []).forEach(x => addFlat(x.flat || x.parent));
+        (committeeData.tickets || []).forEach(x => addFlat(x.resident));
+        (committeeData.facility_bookings || []).forEach(x => addFlat(x.resident));
+        (committeeData.classifieds || []).forEach(x => addFlat(x.resident));
+
+        const sortedFlats = Array.from(flatSet).sort((a, b) => a.localeCompare(b, undefined, { numeric: true, sensitivity: "base" }));
+        let opts = '<option value="">All Flats</option>';
+        sortedFlats.forEach(f => {
+            opts += `<option value="${escapeHtml(f)}">${escapeHtml(f)}</option>`;
+        });
+        $selectFlatFilter.html(opts);
+        if (currentVal && flatSet.has(currentVal)) {
+            $selectFlatFilter.val(currentVal);
+        }
+    }
+
+    function getItemFlat(item, module) {
+        if (module === "work_permits") return item.flat_number || "";
+        if (module === "family") return item.parent_flat || "";
+        if (module === "pets") return item.flat || item.parent || "";
+        if (module === "tickets" || module === "facility_bookings" || module === "classifieds") return item.resident || "";
+        return item.flat || "";
+    }
+
     // --- Search & Filter Logic ---
     function applyFilterAndRender() {
         const query = $searchInput.val().trim().toLowerCase();
         const pendingOnly = $switchPending.is(":checked");
+        const selectedFlat = ($selectFlatFilter.val() || "").trim().toLowerCase();
 
         function filterList(list, module, searchFields) {
             return (list || []).filter(item => {
                 if (pendingOnly && !isPending(item, module)) {
+                    return false;
+                }
+                if (selectedFlat && getItemFlat(item, module).toString().trim().toLowerCase() !== selectedFlat) {
                     return false;
                 }
                 if (!query) return true;
@@ -2053,6 +2094,7 @@ frappe.ready(function () {
                     if (committeeData.counts) {
                         updateBadgeCounts(committeeData.counts);
                     }
+                    populateFlatFilter();
                     applyFilterAndRender();
 
                     // Support deep linking via URL hash (e.g. /resident/committee#tenants) or query param
@@ -2134,6 +2176,7 @@ frappe.ready(function () {
     });
 
     $switchPending.on("change", applyFilterAndRender);
+    $selectFlatFilter.on("change", applyFilterAndRender);
     $selectResolutionFilter.on("change", applyFilterAndRender);
     $("#btn-refresh-data").on("click", loadCommitteeData);
 
