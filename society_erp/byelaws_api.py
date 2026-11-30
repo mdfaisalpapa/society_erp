@@ -33,6 +33,17 @@ def get_consultation_data(consultation: str | None = None) -> dict:
     is_admin = _is_admin(user)
     flat_units = _get_user_flat_units(user)
 
+    # Master switch check for non-admin users
+    if not is_admin:
+        from society_erp.www.resident.settings.index import get_tile_settings
+        tile_cfg = get_tile_settings()
+        res_enabled = tile_cfg.get("residents", {}).get("byelaws", True)
+        if not res_enabled:
+            return {
+                "authorized": False,
+                "message": "Bye-Law Consultations are currently disabled by the Society Administration.",
+            }
+
     if not flat_units and not is_admin:
         return {
             "authorized": False,

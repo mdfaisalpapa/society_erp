@@ -137,6 +137,17 @@ ALL_PORTAL_TILES = [
         "applies_to_committee": True,
     },
     {
+        "id": "byelaws",
+        "title": "Bye-Law Consultation",
+        "icon": "📜",
+        "desc": "Review draft clauses, submit feedback & committee disposition matrix",
+        "default_resident": 1,
+        "default_committee": 1,
+        "applies_to_resident": True,
+        "applies_to_committee": True,
+        "note": "Owners / Committee"
+    },
+    {
         "id": "dues",
         "title": "Check Dues & Invoices",
         "icon": "📊",

@@ -28,6 +28,24 @@
             </div>
         </div>
         <div class="alert alert-danger">Your account is not linked to an active flat. Please contact the Estate Office.</div>
+    {% elif access_denied %}
+        <div class="d-flex justify-content-between align-items-center mb-4 flex-wrap">
+            <div>
+                <h2 class="mb-1 font-weight-bold">👷 Work Permits</h2>
+            </div>
+            <div>
+                {% if is_standalone %}
+    <button type="button" class="btn btn-danger btn-sm font-weight-bold shadow-sm px-3" onclick="if(window.Telegram && window.Telegram.WebApp && window.Telegram.WebApp.close){ window.Telegram.WebApp.close(); } else { window.close(); history.back(); }"><span class="mr-1">✕</span> Close</button>
+{% else %}
+    <a href="/resident" class="btn btn-outline-secondary btn-sm">🔙 Back to Resident Portal</a>
+{% endif %}
+            </div>
+        </div>
+        <div class="card shadow-sm border-warning p-4 text-center my-4">
+            <div style="font-size: 2.5rem;">🔒</div>
+            <h4 class="text-dark font-weight-bold mt-2">Restricted to Flat Owners</h4>
+            <p class="text-muted mb-0">Under society guidelines, renovation, interior, and contractor work permits may only be submitted and authorized by registered <strong>Flat Owners</strong>. If work is needed, please coordinate with your landlord.</p>
+        </div>
     {% else %}
         <!-- Standard Header & Navigation -->
         <div class="d-flex justify-content-between align-items-center mb-3 flex-wrap">

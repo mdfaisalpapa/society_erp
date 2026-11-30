@@ -339,6 +339,7 @@
 
 
             <!-- Hub 7b. Bye-Law Consultation -->
+            {% if tiles.get('byelaws', True) %}
             <div class="col-6 col-md-4 col-lg-3 mb-4">
                 <a href="/byelaws" class="portal-card-link d-block h-100">
                     <div class="card h-100 text-center shadow-sm transition-hover">
@@ -350,6 +351,7 @@
                     </div>
                 </a>
             </div>
+            {% endif %}
 
             <!-- Hub 8. Emergency SOS & Contacts -->
             {% if enable_emergency_sos and tiles.get('emergency', True) %}

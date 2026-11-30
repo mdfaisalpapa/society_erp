@@ -20,7 +20,21 @@ def get_context(context):
         context.not_a_resident = True
         return context
 
+    # Requirement: Work Permits can only be applied and managed by Flat Owners
+    user_roles = frappe.get_roles(frappe.session.user)
+    is_owner = bool(res.get("is_owner") or "Flat Owner" in user_roles or "System Manager" in user_roles or frappe.session.user == "Administrator")
+    if not is_owner:
+        context.access_denied = True
+        context.not_a_resident = False
+        context.flat_number = res.get("flat")
+        context.resident_name = res.get("name")
+        context.resident_type = res.get("type")
+        context.is_owner = False
+        context.permits = []
+        return context
+
     context.not_a_resident = False
+    context.access_denied = False
     context.flat_number = res["flat"]
     context.resident_name = res["name"]
     context.resident_type = res["type"]
@@ -85,7 +99,12 @@ def get_context(context):
 def apply_work_permit(contractor_name, work_type, start_date, end_date, remarks=None, payment_reference_no=None, payment_date=None):
     res = get_resident_info()
     if not res:
-        frappe.throw(_("Access Denied: Only registered residents can apply for work permits."))
+        frappe.throw(_("Access Denied: Only registered residents can access work permits."))
+
+    user_roles = frappe.get_roles(frappe.session.user)
+    is_owner = bool(res.get("is_owner") or "Flat Owner" in user_roles or "System Manager" in user_roles or frappe.session.user == "Administrator")
+    if not is_owner:
+        frappe.throw(_("Access Denied: Work Permits can only be applied by registered Flat Owners."), frappe.PermissionError)
 
     if not contractor_name or not contractor_name.strip():
         frappe.throw(_("Contractor Name is required."))
