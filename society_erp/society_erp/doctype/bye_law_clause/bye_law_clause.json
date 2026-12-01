@@ -11,6 +11,7 @@
   "chapter",
   "clause_number",
   "clause_title",
+  "model_text",
   "draft_text",
   "is_readonly",
   "readonly_reason",
@@ -55,6 +56,11 @@
    "reqd": 1
   },
   {
+   "fieldname": "model_text",
+   "fieldtype": "HTML Editor",
+   "label": "Model Bye-Law Text"
+  },
+  {
    "fieldname": "draft_text",
    "fieldtype": "HTML Editor",
    "label": "Draft Text"
@@ -92,7 +98,7 @@
  ],
  "index_web_pages_for_search": 1,
  "links": [],
- "modified": "2026-12-01 10:47:00.000000",
+ "modified": "2026-12-01 12:50:00.000000",
  "modified_by": "Administrator",
  "module": "Society Erp",
  "name": "Bye-Law Clause",

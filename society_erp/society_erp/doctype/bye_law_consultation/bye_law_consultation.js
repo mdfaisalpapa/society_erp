@@ -20,6 +20,12 @@ frappe.ui.form.on("Bye-Law Consultation", {
 							reqd: 1,
 						},
 						{
+							fieldname: "baseline_file_url",
+							fieldtype: "Attach",
+							label: __("TN Model Baseline File (.docx, optional)"),
+							description: __("Populates juxtaposed Model Bye-Law text and locks unmodified clauses."),
+						},
+						{
 							fieldname: "readonly_clauses",
 							fieldtype: "Small Text",
 							label: __("Read-Only Clauses / Chapters (optional)"),
@@ -44,6 +50,7 @@ frappe.ui.form.on("Bye-Law Consultation", {
 							args: {
 								consultation: frm.doc.name,
 								file_url: values.file_url,
+								baseline_file_url: values.baseline_file_url || "",
 								replace_existing: values.replace_existing ? 1 : 0,
 								readonly_clauses: values.readonly_clauses || "",
 								readonly_reason: values.readonly_reason || "",

@@ -12,9 +12,11 @@ import frappe
 from frappe import _
 from frappe.utils import cint
 
-CHAPTER_RE = re.compile(r"^(CHAPTER\s+[IVXLCDM]+)\b(.*)", re.I)
-CLAUSE_RE = re.compile(r"^(\d+[A-Z]?)\.\s+(.+)")
-TITLE_SPLIT_RE = re.compile(r"\s*(?:\.─|\.-|\.—|:-)\s*")
+CHAPTER_RE = re.compile(r"^(CHAPTER\s+[IVXLCDM]+)\b(.*)", re.I | re.S)
+ANNEXURE_RE = re.compile(r"^ANNEXURE\b(.*)", re.I | re.S)
+QUICK_REF_RE = re.compile(r"^QUICK\s+REFERENCE\b", re.I)
+CLAUSE_RE = re.compile(r"^(\d+[A-Z]?)\.\s+(.+)", re.S)
+TITLE_SPLIT_RE = re.compile(r"\s*(?:\.\s*[─—]|\.-|:-)\s*")
 W_NS = "http://schemas.openxmlformats.org/wordprocessingml/2006/main"
 W_PREFIX = f"{{{W_NS}}}"
 
@@ -95,19 +97,38 @@ def _normalize_plain(text: str) -> str:
     return re.sub(r"\s+", " ", text or "").strip().lower()
 
 
+def _clause_key(chapter: str | None, clause_number: str | None) -> tuple[str, str]:
+    scope = "ANNEXURE" if "ANNEXURE" in (chapter or "").upper() else "MAIN"
+    return (scope, (clause_number or "").strip())
+
+
 def parse_docx_clauses(
     file_path: str,
     baseline_file_path: str | None = None,
     lock_unmodified: bool = True,
+    as_baseline: bool = False,
 ) -> list[dict]:
-    baseline_map: dict[str, str] = {}
+    baseline_map: dict[tuple[str, str], tuple[str, str]] = {}
     if baseline_file_path and os.path.isfile(baseline_file_path):
-        for b_row in parse_docx_clauses(baseline_file_path, baseline_file_path=None, lock_unmodified=False):
-            baseline_map[b_row["clause_number"]] = _normalize_plain(b_row.get("plain_text", ""))
+        for b_row in parse_docx_clauses(
+            baseline_file_path,
+            baseline_file_path=None,
+            lock_unmodified=False,
+            as_baseline=True,
+        ):
+            key = _clause_key(b_row.get("chapter"), b_row["clause_number"])
+            baseline_map[key] = (
+                _normalize_plain(b_row.get("plain_text", "")),
+                b_row.get("draft_text", ""),
+            )
 
     doc = docx.Document(file_path)
     para_items = [_extract_paragraph_info(p) for p in doc.paragraphs]
-    non_empty = [(plain, h_inner, dev) for (plain, h_inner, dev) in para_items if plain]
+    non_empty = [
+        (plain, html.escape(plain) if as_baseline else h_inner, False if as_baseline else dev)
+        for (plain, h_inner, dev) in para_items
+        if plain
+    ]
 
     chapter_i_indices = [
         i for i, (t, _, _) in enumerate(non_empty) if re.match(r"^CHAPTER\s+I\b", t, re.I)
@@ -129,14 +150,21 @@ def parse_docx_clauses(
             clause_has_dev = current_clause["has_deviation"] or any(dev for _, _, dev in body_paras)
             plain_all = " ".join(pl for pl, _, _ in body_paras)
             if baseline_map:
-                b_text = baseline_map.get(current_clause["clause_number"])
-                if b_text is None or b_text != _normalize_plain(plain_all):
+                b_entry = baseline_map.get(_clause_key(current_clause.get("chapter"), current_clause["clause_number"]))
+                if b_entry is None:
                     clause_has_dev = True
+                else:
+                    b_text, b_html = b_entry
+                    current_clause["model_text"] = b_html
+                    if b_text != _normalize_plain(plain_all):
+                        clause_has_dev = True
 
             current_clause["has_deviation"] = clause_has_dev
             current_clause["plain_text"] = plain_all
             current_clause["draft_text"] = "\n".join(
-                _format_para_html(h_inner, dev) for _, h_inner, dev in body_paras if h_inner
+                _format_para_html(h_inner, False if as_baseline else dev)
+                for _, h_inner, dev in body_paras
+                if h_inner
             )
             if lock_unmodified and not clause_has_dev:
                 current_clause["is_readonly"] = 1
@@ -150,11 +178,21 @@ def parse_docx_clauses(
     i = start_idx
     while i < len(non_empty):
         line, h_inner, dev = non_empty[i]
+        if QUICK_REF_RE.match(line):
+            flush_clause()
+            break
+
+        if ANNEXURE_RE.match(line):
+            flush_clause()
+            current_chapter = "ANNEXURE: RESERVED MATTERS"
+            i += 1
+            continue
+
         ch_m = CHAPTER_RE.match(line)
         if ch_m:
             flush_clause()
             ch_head = ch_m.group(1).upper()
-            ch_tail = ch_m.group(2).strip(" .:-─—")
+            ch_tail = re.sub(r"\s+", " ", ch_m.group(2)).strip(" .:-─—")
             if not ch_tail and i + 1 < len(non_empty):
                 next_line = non_empty[i + 1][0]
                 if not CLAUSE_RE.match(next_line) and not CHAPTER_RE.match(next_line):
@@ -174,13 +212,14 @@ def parse_docx_clauses(
                 "chapter": current_chapter,
                 "clause_number": clause_num,
                 "clause_title": title,
+                "model_text": "",
                 "draft_text": "",
                 "is_readonly": 0,
                 "readonly_reason": "",
-                "has_deviation": dev,
+                "has_deviation": False if as_baseline else dev,
             }
             if inline_body:
-                body_paras.append((inline_body, html.escape(inline_body), dev))
+                body_paras.append((inline_body, html.escape(inline_body), False if as_baseline else dev))
             i += 1
             continue
 
@@ -317,6 +356,7 @@ def import_clauses_from_file(
                 "chapter": row["chapter"],
                 "clause_number": row["clause_number"],
                 "clause_title": row["clause_title"],
+                "model_text": row.get("model_text", ""),
                 "draft_text": row["draft_text"],
                 "is_readonly": cint(row["is_readonly"]),
                 "readonly_reason": row["readonly_reason"] if cint(row["is_readonly"]) else "",
@@ -330,3 +370,45 @@ def import_clauses_from_file(
         "readonly_count": readonly_count,
         "chapters": chapters,
     }
+
+
+def backfill_model_text_from_path(consultation: str, file_path: str) -> dict:
+    """Populate model_text on existing Bye-Law Clause rows from a baseline TN Model .docx."""
+    if not file_path or not os.path.isfile(file_path):
+        frappe.throw(_("Baseline file not found on server."), frappe.ValidationError)
+
+    baseline_rows = parse_docx_clauses(file_path, baseline_file_path=None, lock_unmodified=False, as_baseline=True)
+    baseline_by_key = {
+        _clause_key(r.get("chapter"), r["clause_number"]): r.get("draft_text", "")
+        for r in baseline_rows
+    }
+
+    existing = frappe.get_all(
+        "Bye-Law Clause",
+        filters={"consultation": consultation},
+        fields=["name", "chapter", "clause_number"],
+        order_by="sequence_no asc",
+        ignore_permissions=True,
+    )
+    updated = 0
+    unmatched: list[str] = []
+    for cl in existing:
+        key = _clause_key(cl.chapter, cl.clause_number)
+        model_html = baseline_by_key.get(key)
+        if model_html:
+            frappe.db.set_value("Bye-Law Clause", cl.name, "model_text", model_html, update_modified=False)
+            updated += 1
+        else:
+            unmatched.append(f"{cl.name} (Cl {cl.clause_number})")
+
+    return {"updated": updated, "total": len(existing), "unmatched": unmatched}
+
+
+@frappe.whitelist()
+def backfill_model_text_from_file(consultation: str, file_url: str) -> dict:
+    if "System Manager" not in frappe.get_roles(frappe.session.user):
+        from society_erp.www.resident.committee.index import check_committee_access
+        has_access, _info = check_committee_access(frappe.session.user)
+        if not has_access:
+            frappe.has_permission("Bye-Law Consultation", "write", consultation, throw=True)
+    return backfill_model_text_from_path(consultation, _resolve_file_path(file_url))

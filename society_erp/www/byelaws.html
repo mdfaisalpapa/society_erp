@@ -195,17 +195,28 @@ frappe.ready(function () {
               </div>
             </div>
             ${cl.is_readonly && cl.readonly_reason ? `<div class="alert alert-secondary py-1 px-2 small mb-2">${esc(cl.readonly_reason)}</div>` : ""}
+            ${(() => {
+              const showModel = Boolean(cl.model_text && !cl.is_readonly);
+              const colCount = (showModel ? 1 : 0) + 1 + (cl.final_text ? 1 : 0);
+              const colClass = colCount === 3 ? "col-lg-4" : (colCount === 2 ? "col-md-6" : "col-12");
+              return `
             <div class="row">
-              <div class="${cl.final_text ? "col-md-6" : "col-12"} mb-2">
+              ${showModel ? `
+              <div class="${colClass} mb-2">
+                <div class="small text-muted font-weight-bold mb-1">TN Model Bye-Law</div>
+                <div class="small p-2 bg-light border rounded">${cl.model_text}</div>
+              </div>` : ""}
+              <div class="${colClass} mb-2">
                 <div class="small text-muted font-weight-bold mb-1">Draft Text</div>
                 <div class="small p-2 bg-white border rounded">${cl.draft_text || "<span class=text-muted>—</span>"}</div>
               </div>
               ${cl.final_text ? `
-              <div class="col-md-6 mb-2">
+              <div class="${colClass} mb-2">
                 <div class="small text-success font-weight-bold mb-1">Final Text</div>
                 <div class="small p-2 bg-white border border-success rounded">${cl.final_text}</div>
               </div>` : ""}
-            </div>
+            </div>`;
+            })()}
             ${!cl.is_readonly ? `
               <div class="mt-2">
                 <div class="small font-weight-bold text-muted mb-2">Comments (${(cl.comments || []).length})</div>
