@@ -96,6 +96,7 @@ def get_consultation_data(consultation: str | None = None) -> dict:
             "clause_title",
             "model_text",
             "draft_text",
+            "rationale",
             "final_text",
             "is_readonly",
             "readonly_reason",

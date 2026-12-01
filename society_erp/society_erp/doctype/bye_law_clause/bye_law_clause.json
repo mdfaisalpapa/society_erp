@@ -13,6 +13,7 @@
   "clause_title",
   "model_text",
   "draft_text",
+  "rationale",
   "is_readonly",
   "readonly_reason",
   "disposition_outcome",
@@ -64,6 +65,11 @@
    "fieldname": "draft_text",
    "fieldtype": "HTML Editor",
    "label": "Draft Text"
+  },
+  {
+   "fieldname": "rationale",
+   "fieldtype": "Small Text",
+   "label": "Rationale / Explanatory Note"
   },
   {
    "default": "0",

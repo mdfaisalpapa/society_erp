@@ -195,6 +195,7 @@ frappe.ready(function () {
               </div>
             </div>
             ${cl.is_readonly && cl.readonly_reason ? `<div class="alert alert-secondary py-1 px-2 small mb-2">${esc(cl.readonly_reason)}</div>` : ""}
+            ${cl.rationale ? `<div class="alert alert-info py-2 px-3 small mb-2"><strong>Rationale for Proposed Changes:</strong> ${esc(cl.rationale)}</div>` : ""}
             ${(() => {
               const showModel = Boolean(cl.model_text);
               const colCount = (showModel ? 1 : 0) + 1 + (cl.final_text ? 1 : 0);
