@@ -25,7 +25,7 @@ frappe.ready(function () {
     data: initialData,
     chapter: "ALL",
     search: "",
-    filter: "ALL"
+    filter: "OPEN"
   };
 
   function esc(val) {
@@ -132,7 +132,7 @@ frappe.ready(function () {
             </div>
             <div class="col-md-4 d-flex flex-wrap" style="gap: 4px;">
               <button class="btn btn-xs btn-outline-secondary filter-chip ${state.filter === "ALL" ? "active" : ""}" data-filter="ALL">All</button>
-              <button class="btn btn-xs btn-outline-secondary filter-chip ${state.filter === "OPEN" ? "active" : ""}" data-filter="OPEN">Open Deviations</button>
+              <button class="btn btn-xs btn-outline-secondary filter-chip ${state.filter === "OPEN" ? "active" : ""}" data-filter="OPEN">Open for Review</button>
               <button class="btn btn-xs btn-outline-secondary filter-chip ${state.filter === "READONLY" ? "active" : ""}" data-filter="READONLY">TN Model (Locked)</button>
               <button class="btn btn-xs btn-outline-secondary filter-chip ${state.filter === "CONTESTED" ? "active" : ""}" data-filter="CONTESTED">Contested</button>
             </div>
