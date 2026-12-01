@@ -64,8 +64,13 @@ def _extract_paragraph_info(p) -> tuple[str, str, bool]:
     has_dev = False
 
     for r_elem in p_elem.findall(f".//{W_PREFIX}r"):
-        t_texts = [t.text or "" for t in r_elem.findall(f"{W_PREFIX}t")]
-        raw = unicodedata.normalize("NFKC", "".join(t_texts))
+        run_chunks: list[str] = []
+        for child in r_elem:
+            if child.tag == f"{W_PREFIX}t":
+                run_chunks.append(child.text or "")
+            elif child.tag in (f"{W_PREFIX}br", f"{W_PREFIX}cr"):
+                run_chunks.append("\n")
+        raw = unicodedata.normalize("NFKC", "".join(run_chunks))
         if not raw:
             continue
         plain_parts.append(raw)
