@@ -16,6 +16,63 @@
   .byelaw-deviation { background-color: #fff3cd; color: #856404; padding: 1px 3px; border-radius: 3px; font-weight: 500; }
   .byelaw-subclause-deviated { border-left: 3px solid #f59e0b; padding-left: 8px; margin-bottom: 6px; }
   .byelaw-subclause-model { color: #64748b; margin-bottom: 6px; }
+  .print-only { display: none; }
+
+  @media print {
+    header, footer, nav, .navbar, .web-footer,
+    .no-print, #byelaws-filters, .comment-form {
+      display: none !important;
+    }
+    .print-only { display: block !important; }
+    body, html, #byelaws-portal, .page-container, .main-section {
+      width: 100% !important;
+      max-width: 100% !important;
+      margin: 0 !important;
+      padding: 0 !important;
+      background: #fff !important;
+      font-size: 10.5pt !important;
+      -webkit-print-color-adjust: exact;
+      print-color-adjust: exact;
+    }
+    .card { box-shadow: none !important; }
+    .byelaw-card { border-color: #cbd5e1 !important; }
+    .byelaw-card h5 { break-after: avoid; page-break-after: avoid; }
+    .byelaw-comment, .alert { break-inside: avoid; page-break-inside: avoid; }
+    .endorse-btn {
+      border: none !important;
+      background: transparent !important;
+      color: #475569 !important;
+      padding: 0 !important;
+    }
+    .byelaw-compare-row {
+      display: flex !important;
+      flex-wrap: nowrap !important;
+      margin-left: -6px !important;
+      margin-right: -6px !important;
+    }
+    .byelaw-compare-row > div {
+      padding-left: 6px !important;
+      padding-right: 6px !important;
+      overflow-wrap: break-word;
+      word-wrap: break-word;
+    }
+    .byelaw-compare-row > .col-md-6 {
+      flex: 0 0 50% !important;
+      max-width: 50% !important;
+    }
+    .byelaw-compare-row > .col-lg-4 {
+      flex: 0 0 33.333333% !important;
+      max-width: 33.333333% !important;
+    }
+    .byelaw-compare-row > .col-12 {
+      flex: 0 0 100% !important;
+      max-width: 100% !important;
+    }
+    .byelaw-compare-row .small {
+      font-size: 9.2pt !important;
+      line-height: 1.35 !important;
+    }
+  }
 </style>
 
 <script>
@@ -90,10 +147,23 @@ frappe.ready(function () {
       return true;
     });
 
+    const filterLabels = {
+      ALL: "All Clauses",
+      OPEN: "Open for Review",
+      READONLY: hasModelBaseline ? "TN Model (Locked)" : "Locked",
+      CONTESTED: "Contested"
+    };
+    const printMetaParts = [
+      `View: ${filterLabels[state.filter] || state.filter}`,
+      `Chapter: ${state.chapter === "ALL" ? "All Chapters" : state.chapter}`,
+      state.search ? `Search: "${state.search}"` : null,
+      `Clauses: ${filteredClauses.length} of ${(d.clauses || []).length}`
+    ].filter(Boolean);
+
     const headerHtml = `
       <div class="card shadow-sm border-0 mb-3">
         <div class="card-body p-3 p-md-4">
-          <div class="mb-2"><a href="/resident" class="btn btn-sm btn-outline-secondary">&larr; Back to Resident Portal</a></div>
+          <div class="mb-2 no-print"><a href="/resident" class="btn btn-sm btn-outline-secondary">&larr; Back to Resident Portal</a></div>
           <div class="d-flex justify-content-between align-items-start flex-wrap gap-2">
             <div>
               <h2 class="h4 font-weight-bold mb-1">${esc(c.title)}</h2>
@@ -102,9 +172,10 @@ frappe.ready(function () {
                 ${d.flat_units && d.flat_units.length ? `<span class="badge badge-light border px-2 py-1">Flat: ${esc(d.flat_units.join(", "))}</span>` : ""}
                 ${c.consultation_start || c.consultation_end ? `<span class="text-muted small">Window: ${esc(c.consultation_start || "—")} to ${esc(c.consultation_end || "—")}</span>` : ""}
               </div>
+              <div class="print-only text-muted small mt-1">${esc(printMetaParts.join(" | "))}</div>
             </div>
             ${(d.consultations || []).length > 1 ? `
-              <div class="mt-2 mt-md-0">
+              <div class="mt-2 mt-md-0 no-print">
                 <select id="consultation-select" class="form-control form-control-sm">${consultationOptions}</select>
               </div>` : ""}
           </div>
@@ -114,7 +185,8 @@ frappe.ready(function () {
               ? "Clauses matching the Tamil Nadu Model Bye-Laws are locked as read-only. Only clauses/sub-clauses deviating from the Model Bye-Laws (highlighted) are open for owner suggestions."
               : "Review the proposed policy sections below and submit your suggestions or endorsements."}
           </div>
-          <div class="mt-3 d-flex flex-wrap align-items-center" style="gap: 8px;">
+          <div class="mt-3 d-flex flex-wrap align-items-center no-print" style="gap: 8px;">
+            <button type="button" class="btn btn-sm btn-outline-secondary" id="btn-print-byelaws">🖨️ Print</button>
             ${c.draft_pdf ? `<a href="${esc(c.draft_pdf)}" target="_blank" class="btn btn-sm btn-outline-primary">Draft PDF</a>` : ""}
             ${c.final_pdf ? `<a href="${esc(c.final_pdf)}" target="_blank" class="btn btn-sm btn-outline-success">Final PDF</a>` : ""}
             ${c.final_pdf_sha256 ? `<span class="badge badge-light border byelaw-sha-pill px-2 py-1">SHA-256: ${esc(c.final_pdf_sha256)}</span>` : ""}
@@ -124,7 +196,7 @@ frappe.ready(function () {
       </div>`;
 
     const filterHtml = `
-      <div class="card shadow-sm border-0 mb-3">
+      <div class="card shadow-sm border-0 mb-3 no-print" id="byelaws-filters">
         <div class="card-body p-3">
           <div class="row g-2 align-items-center">
             <div class="col-md-4 mb-2 mb-md-0">
@@ -194,7 +266,7 @@ frappe.ready(function () {
               <div class="d-flex align-items-center" style="gap: 6px;">
                 ${cl.is_readonly ? `<span class="badge badge-secondary">${hasModelBaseline ? "🔒 Statutory Read-Only" : "🔒 Locked"}</span>` : ""}
                 ${cl.disposition_outcome ? `<span class="badge badge-light border">${esc(cl.disposition_outcome)}</span>` : ""}
-                ${cl.linked_consensus_poll ? `<a href="/vote?poll=${encodeURIComponent(cl.linked_consensus_poll)}" class="btn btn-xs btn-outline-primary">Vote on Clause Poll</a>` : ""}
+                ${cl.linked_consensus_poll ? `<a href="/vote?poll=${encodeURIComponent(cl.linked_consensus_poll)}" class="btn btn-xs btn-outline-primary no-print">Vote on Clause Poll</a>` : ""}
               </div>
             </div>
             ${cl.is_readonly && cl.readonly_reason ? `<div class="alert alert-secondary py-1 px-2 small mb-2">${esc(cl.readonly_reason)}</div>` : ""}
@@ -204,7 +276,7 @@ frappe.ready(function () {
               const colCount = (showModel ? 1 : 0) + 1 + (cl.final_text ? 1 : 0);
               const colClass = colCount === 3 ? "col-lg-4" : (colCount === 2 ? "col-md-6" : "col-12");
               return `
-            <div class="row">
+            <div class="row byelaw-compare-row">
               ${showModel ? `
               <div class="${colClass} mb-2">
                 <div class="small text-muted font-weight-bold mb-1">TN Model Bye-Law</div>
@@ -236,6 +308,13 @@ frappe.ready(function () {
   }
 
   function bindEvents() {
+    const printBtn = document.getElementById("btn-print-byelaws");
+    if (printBtn) {
+      printBtn.addEventListener("click", function () {
+        window.print();
+      });
+    }
+
     const cSelect = document.getElementById("consultation-select");
     if (cSelect) {
       cSelect.addEventListener("change", function () {
