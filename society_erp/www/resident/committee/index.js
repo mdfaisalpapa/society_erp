@@ -2117,6 +2117,8 @@ frappe.ready(function () {
                         "cleaning_log": "facility_ops",
                         "emergency": "facility_ops",
                         "notices": "governance",
+                        "byelaws-manage": "governance",
+                        "byelaws-matrix": "governance",
                         "resolutions": "governance",
                         "water_log": "plant_assets",
                         "water_tanker": "plant_assets",
