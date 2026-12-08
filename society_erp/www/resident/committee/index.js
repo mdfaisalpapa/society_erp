@@ -203,9 +203,10 @@ frappe.ready(function () {
                         </div>
                         <div>📅 Period: ${formatDate(t.start_date)} to ${formatDate(t.end_date)}</div>
                     </div>
-                    <div class="mb-3">
+                    <div class="mb-2">
                         <small class="text-muted font-weight-bold mr-1">Documents:</small> ${docsHtml}
                     </div>
+                    ${v.remarks ? `<div class="small text-danger mb-2"><strong>Remarks:</strong> ${escapeHtml(v.remarks)}</div>` : ''}
                     ${isPend ? `
                         <div class="d-flex pt-2 border-top">
                             <button type="button" class="btn btn-success btn-sm flex-grow-1 mr-2 font-weight-bold btn-action" data-doctype="Tenants" data-docname="${t.name}" data-action="Verified Physically" data-title="Approve & Verify Tenant">
@@ -291,7 +292,7 @@ frappe.ready(function () {
                     </td>
                     <td>${payHtml}</td>
                     <td>${docsHtml}</td>
-                    <td>${getStatusBadge(v.approval_status)}</td>
+                    <td>${getStatusBadge(v.approval_status)}${v.remarks ? `<div class="small text-danger mt-1" style="font-size:11px;">${escapeHtml(v.remarks)}</div>` : ''}</td>
                     <td class="text-right">
                         ${isPend ? `
                             ${isPaid ? `
@@ -416,7 +417,7 @@ frappe.ready(function () {
                     <td><span class="comm-flat-badge">${escapeHtml(w.flat_number)}</span></td>
                     <td class="font-weight-bold"><code>${escapeHtml(w.name)}</code></td>
                     <td><span class="badge badge-light border text-dark">${escapeHtml(w.work_type || 'General')}</span></td>
-                    <td class="small">${escapeHtml(w.contractor_name || '-')}</td>
+                    <td class="small">${escapeHtml(w.contractor_name || '-')}${w.contractor_phone ? `<div class="text-muted" style="font-size:11px;">📞 ${escapeHtml(w.contractor_phone)}</div>` : ''}</td>
                     <td class="small text-muted">${formatDate(w.start_date)} to ${formatDate(w.end_date)}</td>
                     <td>
                         <div>${getStatusBadge(w.status)}</div>
@@ -455,7 +456,7 @@ frappe.ready(function () {
                     </div>
                     <div class="h6 font-weight-bold text-dark mb-1">Permit: ${escapeHtml(w.name)}</div>
                     <div class="small text-muted mb-2">
-                        <div>🔨 Work: <strong>${escapeHtml(w.work_type || 'General')}</strong> &bull; Contractor: ${escapeHtml(w.contractor_name || '-')}</div>
+                        <div>🔨 Work: <strong>${escapeHtml(w.work_type || 'General')}</strong> &bull; Contractor: ${escapeHtml(w.contractor_name || '-')}${w.contractor_phone ? ` (${escapeHtml(w.contractor_phone)})` : ''}</div>
                         <div>📅 Validity: ${formatDate(w.start_date)} to ${formatDate(w.end_date)}</div>
                         ${depositHtml}
                         ${w.remarks ? `<div class="mt-1 text-dark"><em>Note:</em> ${escapeHtml(w.remarks)}</div>` : ''}
@@ -2117,8 +2118,6 @@ frappe.ready(function () {
                         "cleaning_log": "facility_ops",
                         "emergency": "facility_ops",
                         "notices": "governance",
-                        "byelaws-manage": "governance",
-                        "byelaws-matrix": "governance",
                         "resolutions": "governance",
                         "water_log": "plant_assets",
                         "water_tanker": "plant_assets",

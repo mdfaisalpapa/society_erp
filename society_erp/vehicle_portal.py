@@ -40,6 +40,9 @@ def get_vehicles(for_user=None):
             "payment_amount",
             "sales_invoice",
             "payment_entry",
+            "remarks",
+            "rc_copy",
+            "noc",
         ],
         order_by="creation desc",
         limit_page_length=100,
@@ -471,3 +474,161 @@ def disable_active_vehicle(vehicle_id):
     return True
 
 
+@frappe.whitelist()
+@portal_api
+def resubmit_rejected_vehicle(
+    vehicle_id,
+    vehicle_type,
+    registration_number,
+    registered_owner_name,
+    relationship_to_resident,
+    rc_copy=None,
+    noc=None,
+    make=None,
+    model=None,
+    color=None,
+    is_electric=0,
+    remarks=None,
+    payment_reference_no=None,
+    payment_date=None,
+    for_user=None,
+):
+    """Update a rejected Resident Vehicle application with missing info and resubmit for approval."""
+    owners = get_verified_owner_records(user_override=for_user)
+    flats = {o.flat for o in owners if o.flat}
+
+    doc = frappe.get_doc("Resident Vehicle", vehicle_id)
+    if doc.flat not in flats:
+        frappe.throw("You are not authorised to edit this vehicle registration.", frappe.PermissionError)
+
+    if doc.approval_status != "Rejected":
+        frappe.throw("Only Rejected vehicle applications can be edited and resubmitted.")
+
+    vehicle_type = (vehicle_type or "").strip()
+    registration_number = (registration_number or "").strip().upper()
+    registered_owner_name = (registered_owner_name or "").strip()
+    relationship_to_resident = (relationship_to_resident or "").strip()
+
+    if vehicle_type not in ("Car", "Bike"):
+        frappe.throw("Select a valid vehicle type.")
+    if not registration_number or not registered_owner_name:
+        frappe.throw("Registration number and registered owner name are required.")
+
+    valid_relationships = (
+        "Self",
+        "Family(Residing)",
+        "Extended Family",
+        "Company / Employer Lease",
+        "Rented / Subscription",
+    )
+    if relationship_to_resident not in valid_relationships:
+        frappe.throw("Select a valid relationship to the resident.")
+
+    dup = frappe.db.get_value(
+        "Resident Vehicle",
+        {"registration_number": registration_number, "name": ("!=", doc.name)},
+        "name",
+    )
+    if dup:
+        frappe.throw("Another vehicle registration already uses this registration number.")
+
+    vehicle_limits = {"Car": 1, "Bike": 2}
+    existing_count = frappe.db.sql(
+        """
+        SELECT COUNT(*) AS total
+        FROM `tabResident Vehicle`
+        WHERE flat = %s
+          AND vehicle_type = %s
+          AND name != %s
+          AND IFNULL(approval_status, '') IN ('Pending', 'Approved')
+        """,
+        (doc.flat, vehicle_type, doc.name),
+        as_dict=True,
+    )[0].total
+    if existing_count >= vehicle_limits[vehicle_type]:
+        frappe.throw(f"This flat has already reached its active/pending limit for {vehicle_type}s.")
+
+    def validate_uploaded_file(file_url, label):
+        if not file_url:
+            return
+        file_record = frappe.db.get_value(
+            "File",
+            {"file_url": file_url, "owner": frappe.session.user, "is_private": 1},
+            ["name", "file_url"],
+            as_dict=True,
+        )
+        if not file_record:
+            frappe.throw(f"The uploaded {label} could not be verified. Please upload it again.")
+
+    final_rc = (rc_copy or "").strip() or (doc.rc_copy or "")
+    if not final_rc:
+        frappe.throw("Please upload the vehicle RC copy.")
+    if rc_copy and rc_copy != doc.rc_copy:
+        validate_uploaded_file(rc_copy, "RC copy")
+
+    noc_required = relationship_to_resident not in ("Self", "Family(Residing)")
+    final_noc = (noc or "").strip() or (doc.noc or "")
+    if noc_required and not final_noc:
+        frappe.throw("Please upload the owner's NOC for this vehicle.")
+    if noc_required and noc and noc != doc.noc:
+        validate_uploaded_file(noc, "NOC")
+
+    if make:
+        make_doc = frappe.db.get_value("Resident Vehicle Make", make, ["name", "vehicle_type"], as_dict=True)
+        if not make_doc or make_doc.vehicle_type != vehicle_type:
+            frappe.throw("The selected make does not match the vehicle type.")
+    if model:
+        model_doc = frappe.db.get_value("Resident Vehicle Model", model, ["name", "make"], as_dict=True)
+        if not model_doc or not make or model_doc.make != make:
+            frappe.throw("The selected model does not belong to the selected make.")
+
+    clean_utr = (payment_reference_no or "").strip()
+    if not clean_utr or len(clean_utr) < 5:
+        frappe.throw("Please enter at least the last 5 digits of your UPI Transaction ID / UTR.")
+
+    parking_slot = doc.parking_slot
+    if vehicle_type == "Car" and not parking_slot:
+        slots = frappe.get_all("Parking Slot", filters={"owned_by": doc.flat, "slot_type": "Car"}, fields=["name"], limit_page_length=2)
+        if len(slots) == 1:
+            parking_slot = slots[0].name
+    elif vehicle_type == "Bike":
+        parking_slot = None
+
+    doc.vehicle_type = vehicle_type
+    doc.registration_number = registration_number
+    doc.registered_owner_name = registered_owner_name
+    doc.relationship_to_resident = relationship_to_resident
+    doc.make = make or None
+    doc.model = model or None
+    doc.color = color or None
+    doc.is_electric = 1 if str(is_electric).lower() in ("1", "true", "yes") else 0
+    doc.rc_copy = final_rc
+    doc.noc = final_noc if noc_required else None
+    doc.parking_slot = parking_slot
+    doc.payment_reference_no = clean_utr
+    doc.payment_date = payment_date or doc.payment_date or frappe.utils.today()
+    if not doc.payment_amount:
+        doc.payment_amount = flt(frappe.db.get_single_value("Society ERP Settings", "vehicle_sticker_fee") or 50.0)
+    doc.approval_status = "Pending"
+    doc.active = 0
+    resub_note = f"[{frappe.utils.today()}] Resident resubmitted application"
+    if remarks and remarks.strip():
+        resub_note += f": {remarks.strip()}"
+    doc.remarks = f"{doc.remarks or ''}\n{resub_note}".strip()
+
+    doc.save(ignore_permissions=True)
+
+    for file_url, fieldname in ((rc_copy, "rc_copy"), (noc if noc_required else None, "noc")):
+        if file_url:
+            frappe.db.set_value(
+                "File",
+                {"file_url": file_url, "owner": frappe.session.user},
+                {
+                    "attached_to_doctype": "Resident Vehicle",
+                    "attached_to_name": doc.name,
+                    "attached_to_field": fieldname,
+                },
+            )
+
+    frappe.db.commit()
+    return {"name": doc.name, "approval_status": doc.approval_status}

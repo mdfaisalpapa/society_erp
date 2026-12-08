@@ -12,10 +12,13 @@
   "flat_number",
   "requested_by_chat_id",
   "contractor_name",
+  "contractor_phone",
   "work_type",
   "start_date",
   "end_date",
   "status",
+  "approved_by",
+  "approval_date",
   "remarks",
   "payment_id",
   "section_break_payment",
@@ -62,6 +65,11 @@
    "label": "Contractor Name"
   },
   {
+   "fieldname": "contractor_phone",
+   "fieldtype": "Data",
+   "label": "Agency / Contractor Contact No."
+  },
+  {
    "fieldname": "work_type",
    "fieldtype": "Select",
    "label": "Work Type",
@@ -83,6 +91,18 @@
    "fieldtype": "Select",
    "label": "Status",
    "options": "Pending\nApproved\nRejected\nRevoked\nCompleted"
+  },
+  {
+   "fieldname": "approved_by",
+   "fieldtype": "Data",
+   "label": "Approved By",
+   "read_only": 1
+  },
+  {
+   "fieldname": "approval_date",
+   "fieldtype": "Date",
+   "label": "Approval Date",
+   "read_only": 1
   },
   {
    "fieldname": "remarks",

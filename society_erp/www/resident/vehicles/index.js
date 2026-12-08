@@ -186,6 +186,107 @@ frappe.ready(function() {
         }
     });
 
+
+    // Reset modal for New Registration
+    $('[data-target="#addVehicleModal"]').on('click', function() {
+        $('#edit_vehicle_id').val('');
+        $('#existing_rc_url').val('');
+        $('#existing_noc_url').val('');
+        $('#edit_rejection_banner').hide().html('');
+        $('#existing_rc_hint').attr('style', 'display: none !important;').text('');
+        $('#existing_noc_hint').attr('style', 'display: none !important;').text('');
+        $('#rc_file').prop('required', true);
+        $('#addVehicleModal .modal-title').text('Register New Vehicle');
+        $('#btn-submit').text('Submit Registration');
+        $('#vehicle-form')[0].reset();
+        $('#make').empty().append('<option value="">Select Type First</option>').prop('disabled', true);
+        $('#model').empty().append('<option value="">Select Make First</option>').prop('disabled', true);
+        $('#noc-group').hide();
+        const todayStr = new Date().toISOString().split('T')[0];
+        $('#payment_date').val(todayStr);
+    });
+
+    // Open modal in Edit & Resubmit mode for Rejected Vehicle
+    $('.btn-edit-vehicle').on('click', function() {
+        const $b = $(this);
+        const vId = $b.data('id');
+        const vType = $b.data('vtype');
+        const makeVal = $b.data('make');
+        const modelVal = $b.data('model');
+        const rcUrl = $b.data('rc') || '';
+        const nocUrl = $b.data('noc') || '';
+        const remarks = $b.data('remarks') || '';
+
+        $('#edit_vehicle_id').val(vId);
+        $('#existing_rc_url').val(rcUrl);
+        $('#existing_noc_url').val(nocUrl);
+        $('#addVehicleModal .modal-title').text('Edit & Resubmit Vehicle Application');
+        $('#btn-submit').text('Resubmit Application');
+
+        if (remarks) {
+            $('#edit_rejection_banner').html('<strong>Committee Remarks:</strong><br>' + frappe.utils.escape_html(remarks).replace(/\n/g, '<br>')).show();
+        } else {
+            $('#edit_rejection_banner').hide();
+        }
+
+        $('#reg_no').val($b.data('reg') || '');
+        $('#owner_name').val($b.data('owner') || '');
+        $('#relationship').val($b.data('rel') || '').trigger('change');
+        $('#color').val($b.data('color') || '');
+        $('#payment_reference_no').val($b.data('utr') || '');
+        $('#payment_date').val($b.data('pdate') || new Date().toISOString().split('T')[0]);
+
+        if (rcUrl) {
+            $('#rc_file').prop('required', false);
+            $('#existing_rc_hint').attr('style', 'display: block !important;').text('Current RC file attached. Leave empty to keep it, or upload a new file.');
+        } else {
+            $('#rc_file').prop('required', true);
+            $('#existing_rc_hint').attr('style', 'display: none !important;');
+        }
+        if (nocUrl) {
+            $('#noc_file').prop('required', false);
+            $('#existing_noc_hint').attr('style', 'display: block !important;').text('Current NOC file attached. Leave empty to keep it, or upload a new file.');
+        } else {
+            $('#existing_noc_hint').attr('style', 'display: none !important;');
+        }
+
+        // Load Makes and Models sequentially
+        $('#v_type').val(vType);
+        const $make = $('#make').empty().append('<option value="">Loading...</option>').prop('disabled', true);
+        const $model = $('#model').empty().append('<option value="">Select Make First</option>').prop('disabled', true);
+
+        if (vType) {
+            frappe.call({
+                method: 'society_erp.vehicle_portal.get_vehicle_form_options',
+                args: { vehicle_type: vType },
+                callback: function(r) {
+                    $make.empty().append('<option value="">Select Make</option>');
+                    const data = (r.message && r.message.data) ? r.message.data : r.message;
+                    if (data && data.makes) {
+                        data.makes.forEach(m => $make.append(new Option(m.make_name || m.name, m.name)));
+                    }
+                    $make.prop('disabled', false).val(makeVal || '');
+                    if (makeVal) {
+                        frappe.call({
+                            method: 'society_erp.vehicle_portal.get_vehicle_form_options',
+                            args: { vehicle_type: vType, make: makeVal },
+                            callback: function(mr) {
+                                $model.empty().append('<option value="">Select Model</option>');
+                                const mdata = (mr.message && mr.message.data) ? mr.message.data : mr.message;
+                                if (mdata && mdata.models) {
+                                    mdata.models.forEach(m => $model.append(new Option(m.model_name || m.name, m.name)));
+                                }
+                                $model.prop('disabled', false).val(modelVal || '');
+                            }
+                        });
+                    }
+                }
+            });
+        }
+
+        $('#addVehicleModal').modal('show');
+    });
+
     // 4. Submit Form Sequence
     $('#vehicle-form').on('submit', async function(e) {
         e.preventDefault();
@@ -212,52 +313,67 @@ frappe.ready(function() {
         
         let $btn = $('#btn-submit').prop('disabled', true).text('Uploading Documents...');
         
+        const editId = ($('#edit_vehicle_id').val() || '').trim();
+        const isEdit = Boolean(editId);
+        const btnDefaultLabel = isEdit ? 'Resubmit Application' : 'Submit Registration';
+
         try {
-            // Step A: Upload Files natively via Frappe
+            // Step A: Upload Files natively via Frappe (or keep existing in edit mode)
             let rcFile = $('#rc_file')[0].files[0];
             let nocFile = $('#noc_file')[0].files[0];
-            
-            let rc_url = await upload_file(rcFile);
-            let noc_url = nocFile ? await upload_file(nocFile) : "";
 
-            $btn.text('Registering Vehicle...');
+            let rc_url = rcFile ? await upload_file(rcFile) : ($('#existing_rc_url').val() || '');
+            let noc_url = nocFile ? await upload_file(nocFile) : ($('#existing_noc_url').val() || '');
+
+            $btn.text(isEdit ? 'Resubmitting...' : 'Registering Vehicle...');
 
             // Step B: Sanitize Registration Number (e.g. TN-01-AB-1234 -> TN01AB1234)
             let rawReg = $('#reg_no').val() || '';
             let cleanReg = rawReg.replace(/[^a-zA-Z0-9]/g, '').toUpperCase();
 
             // Step C: Trigger Backend API
+            const apiMethod = isEdit
+                ? 'society_erp.vehicle_portal.resubmit_rejected_vehicle'
+                : 'society_erp.vehicle_portal.register_vehicle';
+            const apiArgs = {
+                vehicle_type: v_type,
+                registration_number: cleanReg,
+                registered_owner_name: $('#owner_name').val(),
+                relationship_to_resident: $('#relationship').val(),
+                make: $('#make').val(),
+                model: $('#model').val(),
+                color: $('#color').val(),
+                is_electric: 0,
+                payment_reference_no: utrNo,
+                payment_date: $('#payment_date').val(),
+                rc_copy: rc_url,
+                noc: noc_url
+            };
+            if (isEdit) {
+                apiArgs.vehicle_id = editId;
+            } else {
+                apiArgs.flat = $('#flat_number').val();
+            }
+
             frappe.call({
-                method: 'society_erp.vehicle_portal.register_vehicle',
-                args: {
-                    flat: $('#flat_number').val(),
-                    vehicle_type: v_type,
-                    registration_number: cleanReg,
-                    registered_owner_name: $('#owner_name').val(),
-                    relationship_to_resident: $('#relationship').val(),
-                    make: $('#make').val(),
-                    model: $('#model').val(),
-                    color: $('#color').val(),
-                    is_electric: 0,
-                    payment_reference_no: utrNo,
-                    payment_date: $('#payment_date').val(),
-                    rc_copy: rc_url,
-                    noc: noc_url
-                },
+                method: apiMethod,
+                args: apiArgs,
                 callback: function(r) {
                     if (r.exc) {
-                        $btn.prop('disabled', false).text('Submit Registration');
-                        // Frappe will automatically show the error msgprint
+                        $btn.prop('disabled', false).text(btnDefaultLabel);
                     } else {
                         $('#addVehicleModal').modal('hide');
-                        frappe.show_alert({message: 'Vehicle Registered Successfully!', indicator: 'green'});
+                        frappe.show_alert({
+                            message: isEdit ? 'Vehicle Application Resubmitted for Approval!' : 'Vehicle Registered Successfully!',
+                            indicator: 'green'
+                        });
                         setTimeout(() => location.reload(), 1500);
                     }
                 }
             });
         } catch (err) {
             frappe.msgprint({title: 'Upload Error', message: 'Failed to securely upload documents. Please try again.', indicator: 'red'});
-            $btn.prop('disabled', false).text('Submit Registration');
+            $btn.prop('disabled', false).text(btnDefaultLabel);
         }
     });
 

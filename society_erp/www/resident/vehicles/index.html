@@ -148,8 +148,32 @@
                                     🛑 Disable
                                 </button>
                             </div>
+                            {% elif v.approval_status == 'Rejected' %}
+                            <div>
+                                <button type="button" class="btn btn-warning btn-sm font-weight-bold btn-edit-vehicle"
+                                    data-id="{{ v.name }}"
+                                    data-vtype="{{ v.vehicle_type or '' }}"
+                                    data-reg="{{ v.registration_number or '' }}"
+                                    data-owner="{{ v.registered_owner_name or '' }}"
+                                    data-rel="{{ v.relationship_to_resident or '' }}"
+                                    data-make="{{ v.make or '' }}"
+                                    data-model="{{ v.model or '' }}"
+                                    data-color="{{ v.color or '' }}"
+                                    data-utr="{{ v.payment_reference_no or '' }}"
+                                    data-pdate="{{ v.payment_date or '' }}"
+                                    data-rc="{{ v.rc_copy or '' }}"
+                                    data-noc="{{ v.noc or '' }}"
+                                    data-remarks="{{ v.remarks or '' }}">
+                                    ✏️ Edit &amp; Resubmit
+                                </button>
+                            </div>
                             {% endif %}
                         </div>
+                        {% if v.approval_status == 'Rejected' and v.remarks %}
+                        <div class="alert alert-danger py-2 px-3 small mt-3 mb-0">
+                            <strong>Rejection Reason:</strong><br>{{ v.remarks | replace('\n', '<br>') }}
+                        </div>
+                        {% endif %}
                     </div>
                 </div>
             </div>        {% else %}
@@ -214,6 +238,10 @@
             </div>
             <div class="modal-body">
                 <form id="vehicle-form">
+                    <input type="hidden" id="edit_vehicle_id" value="">
+                    <input type="hidden" id="existing_rc_url" value="">
+                    <input type="hidden" id="existing_noc_url" value="">
+                    <div class="alert alert-warning small py-2 px-3 mb-3" id="edit_rejection_banner" style="display: none;"></div>
                     
                     <div class="row mb-3 pb-3 border-bottom bg-light pt-2 rounded mx-1">
                         <div class="col-md-3 form-group mb-1">
@@ -282,10 +310,12 @@
                         <div class="col-md-6 form-group">
                             <label>RC Copy Image/PDF <span class="text-danger">*</span></label>
                             <input type="file" class="form-control-file" id="rc_file" accept="image/*,.pdf" required>
+                            <small class="text-info d-block mt-1" id="existing_rc_hint" style="display: none !important;"></small>
                         </div>
                         <div class="col-md-6 form-group" id="noc-group" style="display: none;">
                             <label>NOC Copy Image/PDF <span class="text-danger">*</span></label>
                             <input type="file" class="form-control-file" id="noc_file" accept="image/*,.pdf">
+                            <small class="text-info d-block mt-1" id="existing_noc_hint" style="display: none !important;"></small>
                             <small class="text-muted">Required because vehicle is not in your name.</small>
                         </div>
                     </div>

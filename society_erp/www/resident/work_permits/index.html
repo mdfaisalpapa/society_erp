@@ -117,7 +117,7 @@
                         <tr>
                             <td class="font-weight-bold"><code>{{ p.name }}</code></td>
                             <td><span class="badge badge-light border">{{ p.work_type }}</span></td>
-                            <td class="font-weight-bold text-dark">{{ p.contractor_name }}</td>
+                            <td class="font-weight-bold text-dark">{{ p.contractor_name }}{% if p.contractor_phone %}<div class="small text-muted font-weight-normal">📞 {{ p.contractor_phone }}</div>{% endif %}</td>
                             <td class="small text-muted">{{ p.formatted_start }} to {{ p.formatted_end }}</td>
                             <td>
                                 <div>
@@ -259,9 +259,15 @@
                     </div>
                     <div class="modal-body p-4">
                         <form id="form-work-permit">
-                            <div class="form-group mb-3">
-                                <label for="permit-contractor" class="font-weight-bold small text-dark">Contractor / Vendor Name *</label>
-                                <input type="text" class="form-control" id="permit-contractor" placeholder="e.g. ABC Interior Decorators" required>
+                            <div class="row">
+                                <div class="col-md-7 form-group mb-3">
+                                    <label for="permit-contractor" class="font-weight-bold small text-dark">Agency / Contractor Name *</label>
+                                    <input type="text" class="form-control" id="permit-contractor" placeholder="e.g. ABC Interior Decorators" required>
+                                </div>
+                                <div class="col-md-5 form-group mb-3">
+                                    <label for="permit-contractor-phone" class="font-weight-bold small text-dark">Agency Contact No. *</label>
+                                    <input type="tel" class="form-control" id="permit-contractor-phone" placeholder="e.g. 9876543210" minlength="8" maxlength="15" required>
+                                </div>
                             </div>
                             <div class="form-group mb-3">
                                 <label for="permit-work-type" class="font-weight-bold small text-dark">Work Scope / Category *</label>
@@ -337,7 +343,8 @@
                             </div>
 
                             <div class="alert alert-info py-2 px-3 small mb-3">
-                                ℹ️ Working hours are strictly 09:00 AM to 06:00 PM on weekdays and Saturdays per Society Bye-Laws.
+                                <div>ℹ️ <strong>Working Hours:</strong> 09:30 AM to 06:00 PM &bull; <strong>No work on Sundays &amp; Holidays.</strong></div>
+                                <div class="mt-1">⚠️ <strong>Note:</strong> It is the responsibility of the beneficiary to clear the debris, plywoods, carton boxes &amp; thermocol etc.</div>
                             </div>
                             <div class="d-flex justify-content-end">
                                 <button type="button" class="btn btn-light border mr-2" data-dismiss="modal">Cancel</button>
@@ -468,6 +475,7 @@ frappe.ready(function() {
     $("#form-work-permit").on("submit", function(e) {
         e.preventDefault();
         const contractor = $("#permit-contractor").val().trim();
+        const contractorPhone = $("#permit-contractor-phone").val().trim();
         const workType = $("#permit-work-type").val();
         const startDate = $("#permit-start-date").val();
         const endDate = $("#permit-end-date").val();
@@ -475,7 +483,7 @@ frappe.ready(function() {
         const paymentUtr = ($("#permit_payment_utr").val() || "").trim();
         const paymentDate = $("#permit_payment_date").val();
 
-        if (!contractor || !startDate || !endDate) {
+        if (!contractor || !contractorPhone || !startDate || !endDate) {
             frappe.msgprint({ title: __("Required Fields"), message: __("Please fill all required fields."), indicator: "orange" });
             return;
         }
@@ -494,6 +502,7 @@ frappe.ready(function() {
             method: "society_erp.www.resident.work_permits.index.apply_work_permit",
             args: {
                 contractor_name: contractor,
+                contractor_phone: contractorPhone,
                 work_type: workType,
                 start_date: startDate,
                 end_date: endDate,

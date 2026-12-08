@@ -230,6 +230,7 @@ def get_committee_data(module_type="all"):
                 "payment_entry",
                 "rc_copy",
                 "noc",
+                "remarks",
                 "creation",
             ],
             order_by="creation desc",
@@ -246,6 +247,7 @@ def get_committee_data(module_type="all"):
                 "name",
                 "flat_number",
                 "contractor_name",
+                "contractor_phone",
                 "work_type",
                 "start_date",
                 "end_date",
@@ -655,6 +657,9 @@ def update_item_status(doctype, docname, action, remarks=None, payment_reference
                 if not utr:
                     frappe.throw(_("Cannot approve vehicle sticker: UPI Payment UTR / reference is required for approval."))
 
+            if action == "Rejected" and not (remarks and remarks.strip()):
+                frappe.throw(_("Please enter remarks explaining the missing or incomplete information for rejection."))
+
             doc.approval_status = action
             
             # If approved, auto-generate Sales Invoice & Payment Entry (Receipt) if not already generated
@@ -723,6 +728,9 @@ def update_item_status(doctype, docname, action, remarks=None, payment_reference
                     except Exception as e:
                         frappe.log_error(title="Work Permit Refund Error", message=f"Failed to process refund for permit {doc.name}: {str(e)}")
 
+            if action == "Approved":
+                doc.approved_by = comm_name
+                doc.approval_date = today()
             doc.status = action
         if remarks:
             doc.remarks = f"{doc.remarks or ''}\n[{today()}] {comm_name}: {remarks}".strip()
@@ -818,6 +826,10 @@ def update_item_status(doctype, docname, action, remarks=None, payment_reference
 
     doc.save(ignore_permissions=True)
     frappe.db.commit()
+
+    if doctype == "Work Permit" and action == "Approved":
+        from society_erp.api.work_permit import send_work_permit_gate_pass_email
+        send_work_permit_gate_pass_email(doc)
 
     return {
         "status": "success",

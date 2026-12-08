@@ -44,7 +44,7 @@ def get_context(context):
         "Work Permit",
         filters={"flat_number": res["flat"]},
         fields=[
-            "name", "flat_number", "contractor_name", "work_type",
+            "name", "flat_number", "contractor_name", "contractor_phone", "work_type",
             "start_date", "end_date", "status", "remarks", "creation",
             "deposit_amount", "payment_reference_no", "payment_date",
             "sales_invoice", "payment_entry", "debris_cleared",
@@ -96,7 +96,7 @@ def get_context(context):
 
 
 @frappe.whitelist()
-def apply_work_permit(contractor_name, work_type, start_date, end_date, remarks=None, payment_reference_no=None, payment_date=None):
+def apply_work_permit(contractor_name, contractor_phone, work_type, start_date, end_date, remarks=None, payment_reference_no=None, payment_date=None):
     res = get_resident_info()
     if not res:
         frappe.throw(_("Access Denied: Only registered residents can access work permits."))
@@ -108,6 +108,8 @@ def apply_work_permit(contractor_name, work_type, start_date, end_date, remarks=
 
     if not contractor_name or not contractor_name.strip():
         frappe.throw(_("Contractor Name is required."))
+    if not contractor_phone or not contractor_phone.strip():
+        frappe.throw(_("Agency / Contractor Contact Number is required."))
     if not work_type:
         frappe.throw(_("Work Type is required."))
     if not start_date or not end_date:
@@ -120,6 +122,7 @@ def apply_work_permit(contractor_name, work_type, start_date, end_date, remarks=
     doc = frappe.new_doc("Work Permit")
     doc.flat_number = res["flat"]
     doc.contractor_name = contractor_name.strip()
+    doc.contractor_phone = contractor_phone.strip()
     doc.work_type = work_type
     doc.start_date = start_date
     doc.end_date = end_date
