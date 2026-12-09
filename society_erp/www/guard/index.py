@@ -271,3 +271,40 @@ def update_visitor_gate_status(visitor_log_id, action):
         "status": "success",
         "message": _("Visitor {0} marked as {1}.").format(doc.visitor_name, action),
     }
+
+
+@frappe.whitelist(methods=["POST"])
+def log_worker_gate_entry(worker_pass_id):
+    if not check_guard_access():
+        frappe.throw(_("Access Denied: Security Guard authorization required."), frappe.PermissionError)
+
+    wp = frappe.get_doc("Worker Pass", worker_pass_id)
+    if wp.status != "Active":
+        frappe.throw(_("Worker Pass is not active (status: {0}).").format(wp.status))
+
+    permit = frappe.get_doc("Work Permit", wp.work_permit) if wp.work_permit else None
+    cur_date = today()
+    if not permit or permit.status != "Approved":
+        frappe.throw(_("Linked Work Permit is not Approved."))
+    if (permit.start_date and str(permit.start_date) > cur_date) or (permit.end_date and str(permit.end_date) < cur_date):
+        frappe.throw(_("Work Permit is outside its valid date range ({0} to {1}).").format(permit.start_date, permit.end_date))
+
+    log = frappe.get_doc({
+        "doctype": "Visitor Log",
+        "resident": permit.flat_number,
+        "entry_type": "Service Staff",
+        "visitor_name": f"{wp.worker_name} ({permit.contractor_name})",
+        "passcode": wp.passcode,
+        "expected_date": cur_date,
+        "status": "Entered",
+        "in_time": now_datetime(),
+        "purpose": "Service",
+    })
+    log.insert(ignore_permissions=True)
+    frappe.db.commit()
+
+    return {
+        "status": "success",
+        "name": log.name,
+        "message": _("Worker {0} checked in for Flat {1}.").format(wp.worker_name, permit.flat_number),
+    }

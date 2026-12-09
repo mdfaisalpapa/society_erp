@@ -159,9 +159,11 @@
                                 {% if p.passes %}
                                     <div class="d-flex flex-wrap gap-1">
                                         {% for pass in p.passes %}
-                                            <span class="badge badge-light border text-dark small" title="Passcode: {{ pass.passcode }}">
-                                                👷 {{ pass.worker_name }} (<code>{{ pass.passcode }}</code>)
-                                            </span>
+                                            <div class="d-inline-flex align-items-center badge badge-light border text-dark small mr-1 mb-1">
+                                                <span title="Passcode: {{ pass.passcode }}">👷 {{ pass.worker_name }} (<code>{{ pass.passcode }}</code>)</span>
+                                                <button type="button" class="btn btn-xs btn-link p-0 ml-1 btn-worker-qr" data-code="{{ pass.passcode }}" data-name="{{ pass.worker_name|e }}" data-permit="{{ p.name }}" data-end="{{ p.formatted_end }}" title="Show QR">📱</button>
+                                                <button type="button" class="btn btn-xs btn-link p-0 ml-1 btn-worker-share" data-code="{{ pass.passcode }}" data-name="{{ pass.worker_name|e }}" data-permit="{{ p.name }}" data-end="{{ p.formatted_end }}" title="Share QR">📤</button>
+                                            </div>
                                         {% endfor %}
                                     </div>
                                 {% else %}
@@ -230,9 +232,13 @@
                         {% if p.passes %}
                             <div class="d-flex flex-wrap gap-1">
                                 {% for pass in p.passes %}
-                                    <div class="badge badge-light border text-dark p-2 mb-1 w-100 text-left d-flex justify-content-between">
+                                    <div class="badge badge-light border text-dark p-2 mb-1 w-100 text-left d-flex justify-content-between align-items-center">
                                         <span>👷 <strong>{{ pass.worker_name }}</strong></span>
-                                        <code class="text-primary font-weight-bold">{{ pass.passcode }}</code>
+                                        <span>
+                                            <code class="text-primary font-weight-bold">{{ pass.passcode }}</code>
+                                            <button type="button" class="btn btn-xs btn-light border py-0 px-1 ml-1 btn-worker-qr" data-code="{{ pass.passcode }}" data-name="{{ pass.worker_name|e }}" data-permit="{{ p.name }}" data-end="{{ p.formatted_end }}" title="Show QR">📱</button>
+                                            <button type="button" class="btn btn-xs btn-light border py-0 px-1 ml-1 btn-worker-share" data-code="{{ pass.passcode }}" data-name="{{ pass.worker_name|e }}" data-permit="{{ p.name }}" data-end="{{ p.formatted_end }}" title="Share QR">📤</button>
+                                        </span>
                                     </div>
                                 {% endfor %}
                             </div>
@@ -244,6 +250,28 @@
                 {% endfor %}
             </div>
         {% endif %}
+
+        <!-- MODAL: Worker Pass QR Code -->
+        <div class="modal fade" id="workerQrModal" tabindex="-1" role="dialog" aria-hidden="true">
+            <div class="modal-dialog modal-dialog-centered modal-sm" role="document">
+                <div class="modal-content text-center border-0 shadow-lg">
+                    <div class="modal-header bg-light py-2">
+                        <h6 class="modal-title font-weight-bold mb-0">📱 Worker Gate QR Pass</h6>
+                        <button type="button" class="close" data-dismiss="modal">&times;</button>
+                    </div>
+                    <div class="modal-body p-4">
+                        <div class="font-weight-bold text-dark mb-1" id="wqr-name"></div>
+                        <div class="small text-muted mb-3" id="wqr-meta"></div>
+                        <img id="wqr-img" src="" alt="Worker Gate QR Code" class="img-fluid border rounded p-2 bg-white shadow-sm mb-3" style="width: 200px; height: 200px;">
+                        <div class="mb-2"><code class="h5 text-primary font-weight-bold" id="wqr-code"></code></div>
+                        <div class="small text-muted mb-3">Show this QR code or passcode to security at the gate.</div>
+                        <button type="button" class="btn btn-success btn-sm btn-block font-weight-bold" id="btn-wqr-share">
+                            📤 Share Worker QR Pass
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </div>
 
         <!-- Modal: Apply Work Permit -->
         <div class="modal fade" id="modal-apply-permit" tabindex="-1" role="dialog" aria-labelledby="modalPermitTitle" aria-hidden="true">
@@ -457,10 +485,11 @@ frappe.ready(function() {
                 $btn.prop("disabled", false).text(orig);
                 $("#modal-worker-pass").modal("hide");
                 if (r && r.message && r.message.status === "success") {
+                    const qrUrl = `https://api.qrserver.com/v1/create-qr-code/?size=180x180&data=${encodeURIComponent(r.message.passcode)}`;
                     frappe.msgprint({
                         title: "Worker Pass Created",
                         indicator: "green",
-                        message: `Passcode: <strong class='h4 text-primary'>${r.message.passcode}</strong><br>Share this passcode with the worker to show security at the gate.`
+                        message: `<div class='text-center'><img src='${qrUrl}' alt='Worker QR' class='img-fluid border rounded p-1 bg-white mb-2' style='width:160px;height:160px;'><br>Passcode: <strong class='h4 text-primary'>${r.message.passcode}</strong><br><span class='small text-muted'>Share this QR code or passcode with the worker to show security at the gate.</span></div>`
                     });
                     setTimeout(() => window.location.reload(), 2000);
                 }
@@ -470,6 +499,56 @@ frappe.ready(function() {
                 frappe.msgprint(err.message || "Failed to generate worker pass.");
             }
         });
+    });
+
+    async function shareWorkerPass(code, name, permit, endStr) {
+        if (!code) return;
+        const qrUrl = `https://api.qrserver.com/v1/create-qr-code/?size=300x300&data=${encodeURIComponent(code)}`;
+        const text = `Worker Gate Pass for ${name || "Worker"} (${permit || ""}${endStr ? `, valid until ${endStr}` : ""})\nPasscode: ${code}\nQR Code: ${qrUrl}`;
+        if (navigator.share) {
+            try {
+                const resp = await fetch(qrUrl);
+                const blob = await resp.blob();
+                const file = new File([blob], `worker-pass-${code}.png`, { type: "image/png" });
+                if (navigator.canShare && navigator.canShare({ files: [file] })) {
+                    await navigator.share({ title: `Worker Pass - ${code}`, text: `Worker Gate Pass for ${name || "Worker"}\nPasscode: ${code}`, files: [file] });
+                    return;
+                }
+            } catch (err) {
+                if (err && err.name === "AbortError") return;
+            }
+            try {
+                await navigator.share({ title: `Worker Pass - ${code}`, text });
+                return;
+            } catch (err) {
+                if (err && err.name === "AbortError") return;
+            }
+        }
+        window.open(`https://wa.me/?text=${encodeURIComponent(text)}`, "_blank", "noopener");
+    }
+
+    $(document).on("click", ".btn-worker-qr", function() {
+        const $b = $(this);
+        const code = $b.data("code");
+        const name = $b.data("name") || "Worker";
+        const permit = $b.data("permit") || "";
+        const endStr = $b.data("end") || "";
+        $("#wqr-name").text(name);
+        $("#wqr-meta").text(`${permit}${endStr ? ` • Valid until ${endStr}` : ""}`);
+        $("#wqr-code").text(code);
+        $("#wqr-img").attr("src", `https://api.qrserver.com/v1/create-qr-code/?size=220x220&data=${encodeURIComponent(code)}`);
+        $("#btn-wqr-share").data({ code, name, permit, end: endStr });
+        $("#workerQrModal").modal("show");
+    });
+
+    $("#btn-wqr-share").on("click", function() {
+        const d = $(this).data();
+        shareWorkerPass(d.code, d.name, d.permit, d.end);
+    });
+
+    $(document).on("click", ".btn-worker-share", function() {
+        const $b = $(this);
+        shareWorkerPass($b.data("code"), $b.data("name"), $b.data("permit"), $b.data("end"));
     });
 
     $("#form-work-permit").on("submit", function(e) {

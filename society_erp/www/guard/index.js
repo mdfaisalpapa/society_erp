@@ -382,7 +382,9 @@ frappe.ready(function () {
                 }
                 const checkInBtn = res.type === "Visitor" && res.status === "Approved"
                     ? `<button type="button" class="btn btn-sm btn-success ml-2 font-weight-bold btn-gate-status" data-id="${res.docname}" data-action="Entered">✅ Check-In Now</button>`
-                    : "";
+                    : (res.type === "Contractor Worker"
+                        ? `<button type="button" class="btn btn-sm btn-success ml-2 font-weight-bold btn-worker-checkin" data-id="${res.docname}">✅ Allow Entry (Check-In)</button>`
+                        : "");
                 $out.html(`
                     <div class="alert alert-success py-2 px-3 small mb-0 d-flex justify-content-between align-items-center flex-wrap">
                         <div>
@@ -429,6 +431,25 @@ frappe.ready(function () {
             },
             error: function () {
                 $btn.prop("disabled", false).text("Notify Resident & Log");
+            }
+        });
+    });
+
+    $(document).on("click", ".btn-worker-checkin", function () {
+        const $b = $(this).prop("disabled", true);
+        frappe.call({
+            method: "society_erp.www.guard.index.log_worker_gate_entry",
+            args: { worker_pass_id: $b.data("id") },
+            callback: function (r) {
+                $b.prop("disabled", false);
+                if (r && r.message && r.message.status === "success") {
+                    showAlert(r.message.message, "success");
+                    $("#passcode-result").addClass("d-none").empty();
+                    loadGuardData();
+                }
+            },
+            error: function () {
+                $b.prop("disabled", false);
             }
         });
     });
