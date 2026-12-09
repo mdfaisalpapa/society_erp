@@ -829,6 +829,8 @@ def update_item_status(doctype, docname, action, remarks=None, payment_reference
         try:
             doc.save(ignore_permissions=True)
         except frappe.ValidationError:
+            # Clear stale msgprint/throw messages pushed to frappe.message_log before ValidationError was raised
+            frappe.clear_messages()
             # Allow rejecting incomplete/legacy records (e.g. missing attachments or invalid email like 'na')
             orig = frappe.get_doc(doctype, docname)
             updates = {}
