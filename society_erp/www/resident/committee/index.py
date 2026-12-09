@@ -826,8 +826,23 @@ def update_item_status(doctype, docname, action, remarks=None, payment_reference
 
     if action == "Rejected":
         doc.flags.ignore_mandatory = True
-
-    doc.save(ignore_permissions=True)
+        try:
+            doc.save(ignore_permissions=True)
+        except frappe.ValidationError:
+            # Allow rejecting incomplete/legacy records (e.g. missing attachments or invalid email like 'na')
+            orig = frappe.get_doc(doctype, docname)
+            updates = {}
+            for df in doc.meta.fields:
+                if df.fieldtype in ("Section Break", "Column Break", "Tab Break", "Table", "HTML"):
+                    continue
+                if doc.get(df.fieldname) != orig.get(df.fieldname):
+                    updates[df.fieldname] = doc.get(df.fieldname)
+            if updates:
+                frappe.db.set_value(doctype, docname, updates)
+            if hasattr(doc, "on_update"):
+                doc.on_update()
+    else:
+        doc.save(ignore_permissions=True)
     frappe.db.commit()
 
     if doctype == "Work Permit" and action == "Approved":
