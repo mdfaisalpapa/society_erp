@@ -124,6 +124,7 @@ web_include_css = [
 
 # Inject routing flag during authentication
 on_login = "society_erp.hooks_override.redirect_after_login"
+on_logout = "society_erp.api.fcm_gate_call.deactivate_user_fcm_tokens"
 on_session_creation = "society_erp.account_management.on_session_creation"
 override_whitelisted_methods = {
     "frappe.core.doctype.user.user.update_password":

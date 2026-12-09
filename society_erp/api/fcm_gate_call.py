@@ -155,3 +155,11 @@ def get_app_version():
         "force_update": bool(frappe.conf.get("android_app_force_update") or False),
         "release_notes": str(frappe.conf.get("android_app_release_notes") or ""),
     }
+
+
+def deactivate_user_fcm_tokens(login_manager=None):
+    """Deactivate FCM device tokens for the logging-out user so they stop receiving gate rings."""
+    user = getattr(frappe.session, "user", None)
+    if user and user not in ("Guest", "Administrator"):
+        frappe.db.set_value("Resident Device Token", {"user": user, "is_active": 1}, "is_active", 0)
+        frappe.db.commit()
