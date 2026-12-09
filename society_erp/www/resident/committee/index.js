@@ -422,8 +422,8 @@ frappe.ready(function () {
                         ${v.allotted_car_parking && v.allotted_car_parking !== '-' ? `<span class="badge badge-light border text-dark font-monospace">🅿️ ${escapeHtml(v.allotted_car_parking)}</span>` : '<span class="text-muted">-</span>'}
                     </td>
                     <td class="small">
-                        <div>${escapeHtml(v.registered_owner_name || '-')}</div>
-                        <span class="badge badge-light text-muted border">${escapeHtml(v.relationship_to_resident || v.belongs_to || 'Resident')}</span>
+                        <div class="font-weight-bold text-dark">${escapeHtml(v.resident_name || '-')} <span class="badge badge-light border text-muted">${escapeHtml(v.resident_role_label || v.belongs_to || 'Resident')}</span></div>
+                        <div class="text-muted mt-1" style="font-size: 11px;">RC: ${escapeHtml(v.registered_owner_name || '-')} (${escapeHtml(v.relationship_to_resident || 'Self')})</div>
                     </td>
                     <td>${payHtml}</td>
                     <td>${docsHtml}</td>
@@ -464,7 +464,8 @@ frappe.ready(function () {
                     <div class="h6 font-weight-bold text-dark mb-1 font-monospace">${escapeHtml(v.registration_number)}</div>
                     <div class="small text-muted mb-2">
                         <div>🚗 ${escapeHtml(v.vehicle_type)} &bull; ${escapeHtml(v.make || '')} ${escapeHtml(v.model || '')} (${escapeHtml(v.color || '-')})</div>
-                        <div>👤 Reg Owner: ${escapeHtml(v.registered_owner_name || '-')} (${escapeHtml(v.relationship_to_resident || 'Self')})</div>
+                        <div>👤 Resident (${escapeHtml(v.resident_role_label || v.belongs_to || 'Resident')}): <strong>${escapeHtml(v.resident_name || '-')}</strong></div>
+                        <div>🪪 RC Owner: ${escapeHtml(v.registered_owner_name || '-')} (${escapeHtml(v.relationship_to_resident || 'Self')})</div>
                         ${v.allotted_car_parking && v.allotted_car_parking !== '-' ? `<div>🅿️ Parking: <strong>${escapeHtml(v.allotted_car_parking)}</strong></div>` : ''}
                         ${v.payment_reference_no ? `<div class="mt-1 text-success">💳 Paid ₹${v.payment_amount || 50} &bull; UTR: <strong>${escapeHtml(v.payment_reference_no)}</strong> (${escapeHtml(v.payment_date || '')})</div>` : '<div class="mt-1 text-danger">⚠️ Unpaid / No UPI Payment details</div>'}
                     </div>
@@ -2194,7 +2195,7 @@ frappe.ready(function () {
         }
 
         renderTenants(filterList(committeeData.tenants, "tenants", ["flat", "tenant_name", "mobile_no", "email"]));
-        renderVehicles(filterList(committeeData.vehicles, "vehicles", ["flat", "registration_number", "registered_owner_name", "make", "model"]));
+        renderVehicles(filterList(committeeData.vehicles, "vehicles", ["flat", "registration_number", "resident_name", "registered_owner_name", "make", "model"]));
         renderWorkPermits(filterList(committeeData.work_permits, "work_permits", ["flat_number", "contractor_name", "work_type", "name"]));
         renderFamily(filterList(committeeData.family, "family", ["parent_flat", "member_name", "mobile_no", "relationship"]));
         renderPets(filterList(committeeData.pets, "pets", ["flat", "parent", "pet_name", "license_no"]));

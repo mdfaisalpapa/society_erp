@@ -220,6 +220,8 @@ def get_committee_data(module_type="all"):
                 "model",
                 "color",
                 "belongs_to",
+                "owner_reference",
+                "tenant_reference",
                 "relationship_to_resident",
                 "approval_status",
                 "sticker_handed_over",
@@ -250,11 +252,41 @@ def get_committee_data(module_type="all"):
             if s.owned_by and s.owned_by not in flat_car_slot:
                 flat_car_slot[s.owned_by] = s.name
 
+        owner_refs = {v.get("owner_reference") for v in vehicles if v.get("owner_reference")}
+        tenant_refs = {v.get("tenant_reference") for v in vehicles if v.get("tenant_reference")}
+        flats_needing_owner = {v.get("flat") for v in vehicles if v.get("flat") and not v.get("owner_reference") and not v.get("tenant_reference")}
+
+        owner_name_map = {}
+        if owner_refs:
+            for o in frappe.get_all("Owners", filters={"name": ["in", list(owner_refs)]}, fields=["name", "owner_name"]):
+                owner_name_map[o.name] = o.owner_name
+
+        tenant_name_map = {}
+        if tenant_refs:
+            for t in frappe.get_all("Tenants", filters={"name": ["in", list(tenant_refs)]}, fields=["name", "tenant_name"]):
+                tenant_name_map[t.name] = t.tenant_name
+
+        flat_owner_map = {}
+        if flats_needing_owner:
+            for o in frappe.get_all("Owners", filters={"flat": ["in", list(flats_needing_owner)], "active": 1}, fields=["flat", "owner_name"]):
+                if o.flat and o.flat not in flat_owner_map:
+                    flat_owner_map[o.flat] = o.owner_name
+
         for v in vehicles:
             if v.get("vehicle_type") == "Car":
                 v["allotted_car_parking"] = v.get("parking_slot") or flat_car_slot.get(v.get("flat")) or "Open Parking"
             else:
                 v["allotted_car_parking"] = v.get("parking_slot") or "-"
+
+            if v.get("tenant_reference") and tenant_name_map.get(v["tenant_reference"]):
+                v["resident_name"] = tenant_name_map[v["tenant_reference"]]
+                v["resident_role_label"] = "Tenant"
+            elif v.get("owner_reference") and owner_name_map.get(v["owner_reference"]):
+                v["resident_name"] = owner_name_map[v["owner_reference"]]
+                v["resident_role_label"] = "Owner"
+            else:
+                v["resident_name"] = flat_owner_map.get(v.get("flat")) or "-"
+                v["resident_role_label"] = v.get("belongs_to") or "Owner"
 
         vehicles.sort(key=lambda x: (0 if x.get("approval_status") == "Pending" else 1, str(x.get("flat"))))
         data["vehicles"] = vehicles
