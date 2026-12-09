@@ -131,6 +131,7 @@
                                 <span class="passcode-pill">{{ log.passcode }}</span>
                                 <button type="button" class="btn btn-xs btn-light border py-0 px-1 ml-1 btn-copy-passcode" data-code="{{ log.passcode }}" title="Copy passcode" style="font-size:0.75rem;">📋</button>
                                 <button type="button" class="btn btn-xs btn-light border py-0 px-1 ml-1 btn-show-qr" data-code="{{ log.passcode }}" data-name="{{ log.visitor_name|e }}" data-date="{{ log.formatted_expected_date }}" title="Show QR Code" style="font-size:0.75rem;">📱 QR</button>
+                                <button type="button" class="btn btn-xs btn-light border py-0 px-1 ml-1 btn-share-pass" data-code="{{ log.passcode }}" data-name="{{ log.visitor_name|e }}" data-date="{{ log.formatted_expected_date }}" title="Share QR Pass" style="font-size:0.75rem;">📤</button>
                                 {% else %}
                                 <span class="text-muted">-</span>
                                 {% endif %}
@@ -227,6 +228,7 @@
                             <span class="passcode-pill">{{ log.passcode }}</span>
                             <button type="button" class="btn btn-xs btn-light border py-0 px-1 ml-1 btn-copy-passcode" data-code="{{ log.passcode }}" title="Copy passcode" style="font-size:0.75rem;">📋</button>
                             <button type="button" class="btn btn-xs btn-light border py-0 px-1 ml-1 btn-show-qr" data-code="{{ log.passcode }}" data-name="{{ log.visitor_name|e }}" data-date="{{ log.formatted_expected_date }}" title="Show QR Code" style="font-size:0.75rem;">📱 QR</button>
+                                <button type="button" class="btn btn-xs btn-light border py-0 px-1 ml-1 btn-share-pass" data-code="{{ log.passcode }}" data-name="{{ log.visitor_name|e }}" data-date="{{ log.formatted_expected_date }}" title="Share QR Pass" style="font-size:0.75rem;">📤</button>
                         </span>
                         {% endif %}
                     </div>
@@ -275,7 +277,10 @@
                 <div class="small text-muted mb-3" id="qr-visitor-date"></div>
                 <img id="qr-visitor-img" src="" alt="Visitor Gate QR Code" class="img-fluid border rounded p-2 bg-white shadow-sm mb-3" style="width: 200px; height: 200px;">
                 <div class="passcode-pill d-inline-block mb-2" id="qr-visitor-code"></div>
-                <div class="small text-muted">Show this QR code or passcode at the security gate.</div>
+                <div class="small text-muted mb-3">Show this QR code or passcode at the security gate.</div>
+                <button type="button" class="btn btn-success btn-sm btn-block font-weight-bold" id="btn-share-qr-modal">
+                    📤 Share QR Pass (WhatsApp / Apps)
+                </button>
             </div>
         </div>
     </div>
@@ -391,6 +396,38 @@ document.addEventListener("DOMContentLoaded", function() {
         });
     });
 
+    async function shareVisitorPass(code, name, dateStr) {
+        if (!code) return;
+        const qrUrl = `https://api.qrserver.com/v1/create-qr-code/?size=300x300&data=${encodeURIComponent(code)}`;
+        const shareText = `Gate Entry Pass for ${name || "Visitor"}${dateStr ? ` (Valid: ${dateStr})` : ""}\nPasscode: ${code}\nQR Code: ${qrUrl}`;
+
+        if (navigator.share) {
+            try {
+                const resp = await fetch(qrUrl);
+                const blob = await resp.blob();
+                const file = new File([blob], `gate-pass-${code}.png`, { type: "image/png" });
+                if (navigator.canShare && navigator.canShare({ files: [file] })) {
+                    await navigator.share({
+                        title: `Gate Entry Pass - ${code}`,
+                        text: `Gate Entry Pass for ${name || "Visitor"}${dateStr ? ` (Valid: ${dateStr})` : ""}\nPasscode: ${code}`,
+                        files: [file]
+                    });
+                    return;
+                }
+            } catch (err) {
+                if (err && err.name === "AbortError") return;
+            }
+            try {
+                await navigator.share({ title: `Gate Entry Pass - ${code}`, text: shareText });
+                return;
+            } catch (err) {
+                if (err && err.name === "AbortError") return;
+            }
+        }
+
+        window.open(`https://wa.me/?text=${encodeURIComponent(shareText)}`, "_blank", "noopener");
+    }
+
     document.querySelectorAll(".btn-show-qr").forEach(btn => {
         btn.addEventListener("click", function() {
             const code = this.dataset.code;
@@ -401,7 +438,26 @@ document.addEventListener("DOMContentLoaded", function() {
             document.getElementById("qr-visitor-date").textContent = dateStr ? `Valid: ${dateStr}` : "";
             document.getElementById("qr-visitor-code").textContent = code;
             document.getElementById("qr-visitor-img").src = `https://api.qrserver.com/v1/create-qr-code/?size=220x220&data=${encodeURIComponent(code)}`;
+            const modalShareBtn = document.getElementById("btn-share-qr-modal");
+            if (modalShareBtn) {
+                modalShareBtn.dataset.code = code;
+                modalShareBtn.dataset.name = name;
+                modalShareBtn.dataset.date = dateStr;
+            }
             $("#visitorQrModal").modal("show");
+        });
+    });
+
+    const modalShareBtn = document.getElementById("btn-share-qr-modal");
+    if (modalShareBtn) {
+        modalShareBtn.addEventListener("click", function() {
+            shareVisitorPass(this.dataset.code, this.dataset.name, this.dataset.date);
+        });
+    }
+
+    document.querySelectorAll(".btn-share-pass").forEach(btn => {
+        btn.addEventListener("click", function() {
+            shareVisitorPass(this.dataset.code, this.dataset.name, this.dataset.date);
         });
     });
 
