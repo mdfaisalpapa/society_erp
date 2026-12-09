@@ -1,6 +1,39 @@
+import base64
 import frappe
 from frappe import _
 from frappe.utils import format_date, now_datetime, today
+from frappe.utils.file_manager import save_file
+
+
+def _attach_visitor_photo_from_data_url(doc, photo_data_url):
+    """Decode a client-resized data URL and save as a private File on Visitor Log.visitor_photo."""
+    if not photo_data_url or not isinstance(photo_data_url, str):
+        return
+    raw = photo_data_url.strip()
+    if not raw.startswith("data:image/") or ";base64," not in raw:
+        return
+    try:
+        header, b64 = raw.split(";base64,", 1)
+        ext = "png" if "png" in header.lower() else "jpg"
+        content = base64.b64decode(b64)
+        if not content or len(content) > 2 * 1024 * 1024:
+            return
+        orig_user = frappe.session.user
+        try:
+            frappe.set_user("Administrator")
+            file_doc = save_file(
+                f"{doc.name}.{ext}",
+                content,
+                "Visitor Log",
+                doc.name,
+                is_private=1,
+                df="visitor_photo",
+            )
+        finally:
+            frappe.set_user(orig_user)
+        frappe.db.set_value("Visitor Log", doc.name, "visitor_photo", file_doc.file_url)
+    except Exception as e:
+        frappe.log_error(title="Visitor Photo Save Error", message=f"{doc.name}: {e}")
 
 
 def check_guard_access(user=None):
@@ -72,6 +105,7 @@ def get_guard_dashboard_data():
             "out_time",
             "purpose",
             "vehicle_number",
+            "visitor_photo",
             "creation",
         ],
         order_by="creation desc",
@@ -247,7 +281,7 @@ def verify_gate_passcode(passcode):
 
 
 @frappe.whitelist(methods=["POST"])
-def log_walkin_visitor(flat, visitor_name, purpose="Guest", entry_type="Walk-in", vehicle_number=None):
+def log_walkin_visitor(flat, visitor_name, purpose="Guest", entry_type="Walk-in", vehicle_number=None, visitor_photo_data=None):
     if not check_guard_access():
         frappe.throw(_("Access Denied: Security Guard authorization required."), frappe.PermissionError)
 
@@ -269,6 +303,8 @@ def log_walkin_visitor(flat, visitor_name, purpose="Guest", entry_type="Walk-in"
         "status": "Pending",
     })
     doc.insert(ignore_permissions=True)
+    if visitor_photo_data:
+        _attach_visitor_photo_from_data_url(doc, visitor_photo_data)
     frappe.db.commit()
 
     return {
@@ -279,7 +315,7 @@ def log_walkin_visitor(flat, visitor_name, purpose="Guest", entry_type="Walk-in"
 
 
 @frappe.whitelist(methods=["POST"])
-def update_visitor_gate_status(visitor_log_id, action):
+def update_visitor_gate_status(visitor_log_id, action, visitor_photo_data=None):
     if not check_guard_access():
         frappe.throw(_("Access Denied: Security Guard authorization required."), frappe.PermissionError)
 
@@ -299,6 +335,8 @@ def update_visitor_gate_status(visitor_log_id, action):
         doc.out_time = now_datetime()
 
     doc.save(ignore_permissions=True)
+    if action == "Entered" and visitor_photo_data:
+        _attach_visitor_photo_from_data_url(doc, visitor_photo_data)
     frappe.db.commit()
 
     return {
@@ -308,7 +346,7 @@ def update_visitor_gate_status(visitor_log_id, action):
 
 
 @frappe.whitelist(methods=["POST"])
-def log_worker_gate_entry(worker_pass_id):
+def log_worker_gate_entry(worker_pass_id, visitor_photo_data=None):
     if not check_guard_access():
         frappe.throw(_("Access Denied: Security Guard authorization required."), frappe.PermissionError)
 
@@ -335,6 +373,8 @@ def log_worker_gate_entry(worker_pass_id):
         "purpose": "Service",
     })
     log.insert(ignore_permissions=True)
+    if visitor_photo_data:
+        _attach_visitor_photo_from_data_url(log, visitor_photo_data)
     frappe.db.commit()
 
     return {

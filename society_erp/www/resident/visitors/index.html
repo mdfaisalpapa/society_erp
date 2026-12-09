@@ -119,6 +119,9 @@
                             <td>
                                 <strong class="text-dark">{{ log.visitor_name }}</strong>
                                 <div class="text-muted small">Ref: {{ log.name }}</div>
+                                {% if log.visitor_photo %}
+                                <div class="mt-1"><a href="{{ log.visitor_photo }}" target="_blank" class="badge badge-light border text-primary">📷 View Photo</a></div>
+                                {% endif %}
                             </td>
                             <td>
                                 <span class="badge badge-light border text-dark">{{ log.entry_type }}</span>
@@ -195,6 +198,9 @@
                         <div>
                             <strong class="text-dark">{{ log.visitor_name }}</strong>
                             <div class="text-muted small">Ref: {{ log.name }}</div>
+                            {% if log.visitor_photo %}
+                            <div class="mt-1"><a href="{{ log.visitor_photo }}" target="_blank" class="badge badge-light border text-primary">📷 View Photo</a></div>
+                            {% endif %}
                         </div>
                         <div>
                             {% if log.status == 'Approved' %}

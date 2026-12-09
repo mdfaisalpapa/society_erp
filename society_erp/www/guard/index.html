@@ -178,9 +178,20 @@
                                 </select>
                             </div>
                         </div>
-                        <div class="form-group mb-0">
+                        <div class="form-group mb-3">
                             <label class="small font-weight-bold">Vehicle Number (Optional)</label>
                             <input type="text" class="form-control text-uppercase" id="walkin-vehicle" placeholder="e.g. TN01AB1234">
+                        </div>
+                        <div class="form-group mb-0">
+                            <label class="small font-weight-bold">Visitor Photo (Optional)</label>
+                            <div class="d-flex align-items-center">
+                                <label class="btn btn-sm btn-outline-secondary mb-0 mr-2" for="walkin-photo-input">
+                                    📷 Capture / Upload Photo
+                                </label>
+                                <input type="file" id="walkin-photo-input" accept="image/*" capture="environment" class="d-none">
+                                <img id="walkin-photo-preview" src="" alt="Preview" class="rounded border d-none" style="height: 44px; width: 44px; object-fit: cover;">
+                                <button type="button" id="walkin-photo-clear" class="btn btn-xs btn-link text-danger d-none ml-1">Clear</button>
+                            </div>
                         </div>
                     </div>
                     <div class="modal-footer bg-light">

@@ -42,6 +42,7 @@ def get_context(context):
             "in_time",
             "out_time",
             "vehicle_number",
+            "visitor_photo",
             "creation",
         ],
         order_by="creation desc",

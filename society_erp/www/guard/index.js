@@ -195,7 +195,10 @@ frappe.ready(function () {
             tableHtml += `
                 <tr>
                     <td><span class="badge badge-dark">${escapeHtml(v.resident)}</span></td>
-                    <td class="font-weight-bold text-dark">${escapeHtml(v.visitor_name)}</td>
+                    <td class="font-weight-bold text-dark">
+                        ${escapeHtml(v.visitor_name)}
+                        ${v.visitor_photo ? `<div><a href="${v.visitor_photo}" target="_blank" class="badge badge-light border text-primary" style="font-size:10px;">📷 Photo</a></div>` : ""}
+                    </td>
                     <td class="small">${escapeHtml(v.entry_type || "Walk-in")} &bull; ${escapeHtml(v.purpose || "-")}</td>
                     <td class="small font-monospace">
                         ${v.passcode ? `<span class="badge badge-light border">🔑 ${escapeHtml(v.passcode)}</span>` : ""}
@@ -218,6 +221,7 @@ frappe.ready(function () {
                         ${escapeHtml(v.entry_type || "Walk-in")} &bull; ${escapeHtml(v.purpose || "-")} &bull; ${timeInfo}
                         ${v.passcode ? `<div>🔑 Passcode: <code>${escapeHtml(v.passcode)}</code></div>` : ""}
                         ${v.vehicle_number ? `<div>🚗 Vehicle: <code>${escapeHtml(v.vehicle_number)}</code></div>` : ""}
+                        ${v.visitor_photo ? `<div class="mt-1"><a href="${v.visitor_photo}" target="_blank" class="badge badge-light border text-primary">📷 View Visitor Photo</a></div>` : ""}
                     </div>
                     ${v.status === "Approved" || v.status === "Entered" || (v.status === "Pending" && v.resident_phone) ? `<div class="pt-2 border-top">${actionBtn}</div>` : ""}
                 </div>
@@ -469,16 +473,85 @@ frappe.ready(function () {
         }
     });
 
+    let walkinPhotoDataUrl = "";
+    let checkinPhotoDataUrl = "";
+
+    function resizeImageToDataUrl(file, maxDim = 800, quality = 0.75) {
+        return new Promise((resolve, reject) => {
+            if (!file) { resolve(""); return; }
+            const reader = new FileReader();
+            reader.onload = ev => {
+                const img = new Image();
+                img.onload = () => {
+                    let w = img.width;
+                    let h = img.height;
+                    if (w > maxDim || h > maxDim) {
+                        if (w >= h) { h = Math.round((h * maxDim) / w); w = maxDim; }
+                        else { w = Math.round((w * maxDim) / h); h = maxDim; }
+                    }
+                    const canvas = document.createElement("canvas");
+                    canvas.width = w;
+                    canvas.height = h;
+                    canvas.getContext("2d").drawImage(img, 0, 0, w, h);
+                    resolve(canvas.toDataURL("image/jpeg", quality));
+                };
+                img.onerror = reject;
+                img.src = ev.target.result;
+            };
+            reader.onerror = reject;
+            reader.readAsDataURL(file);
+        });
+    }
+
+    $("#walkin-photo-input").on("change", async function () {
+        const f = this.files && this.files[0];
+        if (!f) return;
+        try {
+            walkinPhotoDataUrl = await resizeImageToDataUrl(f);
+            $("#walkin-photo-preview").attr("src", walkinPhotoDataUrl).removeClass("d-none");
+            $("#walkin-photo-clear").removeClass("d-none");
+        } catch (e) {
+            walkinPhotoDataUrl = "";
+        }
+    });
+
+    $("#walkin-photo-clear").on("click", function () {
+        walkinPhotoDataUrl = "";
+        $("#walkin-photo-input").val("");
+        $("#walkin-photo-preview").addClass("d-none").attr("src", "");
+        $(this).addClass("d-none");
+    });
+
+    $(document).on("change", "#checkin-photo-input", async function () {
+        const f = this.files && this.files[0];
+        if (!f) return;
+        try {
+            checkinPhotoDataUrl = await resizeImageToDataUrl(f);
+            $("#checkin-photo-preview").attr("src", checkinPhotoDataUrl).removeClass("d-none");
+        } catch (e) {
+            checkinPhotoDataUrl = "";
+        }
+    });
+
     function renderVerifyResult(res, isOffline) {
+        checkinPhotoDataUrl = "";
         const $out = $("#passcode-result").removeClass("d-none");
         if (!res || !res.valid) {
             $out.html(`<div class="alert alert-danger py-2 px-3 small mb-0">❌ ${escapeHtml((res && res.message) || ("Invalid/Inactive Pass: " + ((res && res.status) || "")))}</div>`);
             return;
         }
+        const canCheckIn = (res.type === "Visitor" && res.status === "Approved") || res.type === "Contractor Worker";
+        const photoPicker = canCheckIn ? `
+            <label class="btn btn-sm btn-outline-secondary mb-0 ml-2" for="checkin-photo-input" title="Capture optional visitor photo">
+                📷 Photo
+            </label>
+            <input type="file" id="checkin-photo-input" accept="image/*" capture="environment" class="d-none">
+            <img id="checkin-photo-preview" src="" alt="Preview" class="rounded border d-none ml-1" style="height:30px;width:30px;object-fit:cover;">
+        ` : "";
         const checkInBtn = res.type === "Visitor" && res.status === "Approved"
-            ? `<button type="button" class="btn btn-sm btn-success ml-2 font-weight-bold btn-gate-status" data-id="${res.docname}" data-action="Entered">✅ Check-In Now</button>`
+            ? `<button type="button" class="btn btn-sm btn-success ml-2 font-weight-bold btn-gate-status" data-id="${res.docname}" data-action="Entered" data-use-checkin-photo="1">✅ Check-In Now</button>`
             : (res.type === "Contractor Worker"
-                ? `<button type="button" class="btn btn-sm btn-success ml-2 font-weight-bold btn-worker-checkin" data-id="${res.docname}">✅ Allow Entry (Check-In)</button>`
+                ? `<button type="button" class="btn btn-sm btn-success ml-2 font-weight-bold btn-worker-checkin" data-id="${res.docname}" data-use-checkin-photo="1">✅ Allow Entry (Check-In)</button>`
                 : "");
         $out.html(`
             <div class="alert alert-success py-2 px-3 small mb-0 d-flex justify-content-between align-items-center flex-wrap">
@@ -486,7 +559,10 @@ frappe.ready(function () {
                     ✅ <strong>${escapeHtml(res.type)}: ${escapeHtml(res.name)}</strong> &bull; Flat: <strong>${escapeHtml(res.flat)}</strong> &bull; ${escapeHtml(res.status)}
                     ${isOffline ? `<span class="badge badge-warning text-dark ml-1">Offline Cache</span>` : ""}
                 </div>
-                ${checkInBtn}
+                <div class="d-flex align-items-center mt-1 mt-md-0">
+                    ${photoPicker}
+                    ${checkInBtn}
+                </div>
             </div>
         `);
     }
@@ -617,12 +693,14 @@ frappe.ready(function () {
                 visitor_name: $("#walkin-name").val().trim(),
                 entry_type: $("#walkin-entry-type").val(),
                 purpose: $("#walkin-purpose").val(),
-                vehicle_number: $("#walkin-vehicle").val().trim()
+                vehicle_number: $("#walkin-vehicle").val().trim(),
+                visitor_photo_data: walkinPhotoDataUrl || null
             },
             callback: function (r) {
                 $btn.prop("disabled", false).text("Notify Resident & Log");
                 $("#modal-walkin").modal("hide");
                 $("#form-walkin-visitor")[0].reset();
+                $("#walkin-photo-clear").trigger("click");
                 if (r && r.message && r.message.status === "success") {
                     showAlert(r.message.message, "success");
                     loadGuardData();
@@ -636,11 +714,13 @@ frappe.ready(function () {
 
     $(document).on("click", ".btn-worker-checkin", function () {
         const $b = $(this).prop("disabled", true);
+        const photoData = $b.data("use-checkin-photo") ? (checkinPhotoDataUrl || null) : null;
         frappe.call({
             method: "society_erp.www.guard.index.log_worker_gate_entry",
-            args: { worker_pass_id: $b.data("id") },
+            args: { worker_pass_id: $b.data("id"), visitor_photo_data: photoData },
             callback: function (r) {
                 $b.prop("disabled", false);
+                checkinPhotoDataUrl = "";
                 if (r && r.message && r.message.status === "success") {
                     showAlert(r.message.message, "success");
                     $("#passcode-result").addClass("d-none").empty();
@@ -649,7 +729,8 @@ frappe.ready(function () {
             },
             error: function () {
                 $b.prop("disabled", false);
-                enqueueAction("society_erp.www.guard.index.log_worker_gate_entry", { worker_pass_id: $b.data("id") });
+                enqueueAction("society_erp.www.guard.index.log_worker_gate_entry", { worker_pass_id: $b.data("id"), visitor_photo_data: photoData });
+                checkinPhotoDataUrl = "";
                 showAlert("🟠 Offline: Worker check-in queued and will sync automatically when online.", "warning");
                 $("#passcode-result").addClass("d-none").empty();
             }
@@ -660,10 +741,12 @@ frappe.ready(function () {
         const $b = $(this);
         const docId = $b.data("id");
         const act = $b.data("action");
+        const photoData = $b.data("use-checkin-photo") ? (checkinPhotoDataUrl || null) : null;
         frappe.call({
             method: "society_erp.www.guard.index.update_visitor_gate_status",
-            args: { visitor_log_id: docId, action: act },
+            args: { visitor_log_id: docId, action: act, visitor_photo_data: photoData },
             callback: function (r) {
+                checkinPhotoDataUrl = "";
                 if (r && r.message && r.message.status === "success") {
                     showAlert(r.message.message, "success");
                     $("#passcode-result").addClass("d-none").empty();
@@ -671,7 +754,8 @@ frappe.ready(function () {
                 }
             },
             error: function () {
-                enqueueAction("society_erp.www.guard.index.update_visitor_gate_status", { visitor_log_id: docId, action: act });
+                enqueueAction("society_erp.www.guard.index.update_visitor_gate_status", { visitor_log_id: docId, action: act, visitor_photo_data: photoData });
+                checkinPhotoDataUrl = "";
                 const v = (guardData.visitors || []).find(x => x.name === docId);
                 if (v) v.status = act;
                 saveGuardCache(guardData);
