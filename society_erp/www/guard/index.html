@@ -136,12 +136,20 @@
                     <div class="modal-body">
                         <div class="form-group">
                             <label class="small font-weight-bold">Destination Flat *</label>
+                            <div class="row mb-2">
+                                <div class="col-5 pr-1">
+                                    <select class="form-control form-control-sm" id="walkin-block-filter">
+                                        <option value="">All Blocks</option>
+                                    </select>
+                                </div>
+                                <div class="col-7 pl-1">
+                                    <input type="text" class="form-control form-control-sm text-uppercase" id="walkin-flat-search" placeholder="Type flat (e.g. TC2-110 or 110)" autocomplete="off">
+                                </div>
+                            </div>
                             <select class="form-control" id="walkin-flat" required>
-                                <option value="">Select Flat…</option>
-                                {% for fl in flats %}
-                                <option value="{{ fl }}">{{ fl }}</option>
-                                {% endfor %}
+                                <option value="">Select Block or type flat above…</option>
                             </select>
+                            <script id="guard-flats-json" type="application/json">{{ flats | tojson }}</script>
                         </div>
                         <div class="form-group">
                             <label class="small font-weight-bold">Visitor Name *</label>

@@ -536,6 +536,66 @@ frappe.ready(function () {
         });
     });
 
+    // --- Fast Block + Search Flat Picker for Walk-in Modal ---
+    const allFlats = (() => {
+        try {
+            return JSON.parse(document.getElementById("guard-flats-json")?.textContent || "[]");
+        } catch (e) {
+            return [];
+        }
+    })();
+
+    const blockSet = [];
+    allFlats.forEach(fl => {
+        const blk = fl.includes("-") ? fl.split("-")[0] : "Other";
+        if (!blockSet.includes(blk)) blockSet.push(blk);
+    });
+    const $walkinBlock = $("#walkin-block-filter");
+    blockSet.forEach(b => $walkinBlock.append(new Option(b, b)));
+
+    function refreshWalkinFlatOptions() {
+        const blk = ($walkinBlock.val() || "").trim();
+        const q = ($("#walkin-flat-search").val() || "").trim().toUpperCase();
+        const $flat = $("#walkin-flat").empty();
+
+        if (!blk && !q) {
+            $flat.append('<option value="">Select Block or type flat above…</option>');
+            return;
+        }
+
+        const matches = allFlats.filter(fl => {
+            const fBlk = fl.includes("-") ? fl.split("-")[0] : "Other";
+            if (blk && fBlk !== blk) return false;
+            if (q && !fl.toUpperCase().includes(q)) return false;
+            return true;
+        });
+
+        if (!matches.length) {
+            $flat.append('<option value="">No matching flats found</option>');
+            return;
+        }
+
+        const capped = matches.slice(0, 120);
+        if (matches.length > 1) {
+            $flat.append(`<option value="">Select Flat (${matches.length} found)…</option>`);
+        }
+        capped.forEach(fl => $flat.append(new Option(fl, fl)));
+
+        const exact = matches.find(fl => fl.toUpperCase() === q);
+        if (exact) {
+            $flat.val(exact);
+        } else if (matches.length === 1) {
+            $flat.val(matches[0]);
+        }
+    }
+
+    $walkinBlock.on("change", refreshWalkinFlatOptions);
+    $("#walkin-flat-search").on("input", refreshWalkinFlatOptions);
+    $("#modal-walkin").on("shown.bs.modal", function () {
+        refreshWalkinFlatOptions();
+        $("#walkin-flat-search").trigger("focus");
+    });
+
     $("#walkin-entry-type").on("change", function () {
         const purposeMap = {
             "Walk-in": "Guest",
