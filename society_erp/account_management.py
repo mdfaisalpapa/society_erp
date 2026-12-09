@@ -146,11 +146,8 @@ def deactivate_user_if_unused(doc):
     """
     user_name = doc.linked_user
     if not user_name and doc.email:
-        try:
-            email = normalize_email(doc.email)
-        except frappe.ValidationError:
-            email = None
-        user_name = _find_user_by_email(email) if email else None
+        validated = validate_email_address((doc.email or "").strip().lower(), throw=False)
+        user_name = _find_user_by_email(validated) if validated else None
 
     if not user_name or not frappe.db.exists("User", user_name):
         return
