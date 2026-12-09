@@ -222,6 +222,9 @@ def get_committee_data(module_type="all"):
                 "belongs_to",
                 "relationship_to_resident",
                 "approval_status",
+                "sticker_handed_over",
+                "sticker_handed_over_date",
+                "sticker_handed_over_by",
                 "parking_slot",
                 "rfid_number",
                 "payment_reference_no",
@@ -654,7 +657,13 @@ def update_item_status(doctype, docname, action, remarks=None, payment_reference
             doc.remarks = f"{doc.remarks or ''}\n[{today()}] {comm_name}: {remarks}".strip()
 
     elif doctype == "Resident Vehicle":
-        if action in ("Approved", "Rejected", "Inactive"):
+        if action == "Sticker Issued":
+            if doc.approval_status != "Approved":
+                frappe.throw(_("Only Approved vehicle stickers can be marked as issued."))
+            doc.sticker_handed_over = 1
+            doc.sticker_handed_over_date = today()
+            doc.sticker_handed_over_by = comm_name
+        elif action in ("Approved", "Rejected", "Inactive"):
             if action == "Approved":
                 # If committee member entered/updated payment details
                 if payment_reference_no:
@@ -867,6 +876,9 @@ def update_item_status(doctype, docname, action, remarks=None, payment_reference
     if doctype == "Work Permit" and action == "Approved":
         from society_erp.api.work_permit import send_work_permit_gate_pass_email
         send_work_permit_gate_pass_email(doc)
+    elif doctype == "Resident Vehicle" and action == "Approved":
+        from society_erp.vehicle_portal import send_vehicle_approval_email
+        send_vehicle_approval_email(doc)
 
     return {
         "status": "success",

@@ -121,6 +121,13 @@
                                 <span class="badge badge-{{ 'success' if v.approval_status == 'Approved' else 'warning' if v.approval_status == 'Pending' else 'secondary' if v.approval_status in ['Inactive', 'Sticker Returned'] else 'danger' }}">
                                     Status: {{ v.approval_status }}
                                 </span>
+                                {% if v.approval_status == 'Approved' %}
+                                    {% if v.sticker_handed_over %}
+                                    <span class="badge badge-info ml-1">🏷️ Sticker Issued{% if v.sticker_handed_over_date %} ({{ v.sticker_handed_over_date }}){% endif %}</span>
+                                    {% else %}
+                                    <span class="badge badge-warning text-dark ml-1">⏳ Collect Sticker from AoA Office</span>
+                                    {% endif %}
+                                {% endif %}
                                 {% if v.payment_reference_no %}
                                 <div class="mt-1 small text-muted" style="font-size: 11px;">
                                     <span>UTR: <code>{{ v.payment_reference_no }}</code></span>

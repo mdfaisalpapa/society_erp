@@ -34,6 +34,9 @@ def get_vehicles(for_user=None):
             "is_electric",
             "active",
             "approval_status",
+            "sticker_handed_over",
+            "sticker_handed_over_date",
+            "sticker_handed_over_by",
             "parking_slot",
             "payment_reference_no",
             "payment_date",
@@ -632,3 +635,127 @@ def resubmit_rejected_vehicle(
 
     frappe.db.commit()
     return {"name": doc.name, "approval_status": doc.approval_status}
+
+
+def send_vehicle_approval_email(doc):
+    """Send an email to the resident on Vehicle Sticker approval asking them to collect the sticker from the AoA office."""
+    from frappe.utils import escape_html, get_url, validate_email_address
+
+    recipient = ""
+    resident_name = doc.registered_owner_name or doc.flat
+
+    if doc.get("tenant_reference"):
+        t_rec = frappe.db.get_value(
+            "Tenants",
+            doc.tenant_reference,
+            ["tenant_name", "email", "linked_user"],
+            as_dict=True,
+        )
+        if t_rec:
+            resident_name = t_rec.get("tenant_name") or resident_name
+            recipient = (t_rec.get("email") or t_rec.get("linked_user") or "").strip()
+
+    if not recipient and doc.get("owner_reference"):
+        o_rec = frappe.db.get_value(
+            "Owners",
+            doc.owner_reference,
+            ["owner_name", "email", "linked_user"],
+            as_dict=True,
+        )
+        if o_rec:
+            resident_name = o_rec.get("owner_name") or resident_name
+            recipient = (o_rec.get("email") or o_rec.get("linked_user") or "").strip()
+
+    if not recipient and doc.flat:
+        o_rec = frappe.db.get_value(
+            "Owners",
+            {"flat": doc.flat, "active": 1},
+            ["owner_name", "email", "linked_user"],
+            as_dict=True,
+        )
+        if o_rec:
+            resident_name = o_rec.get("owner_name") or resident_name
+            recipient = (o_rec.get("email") or o_rec.get("linked_user") or "").strip()
+
+    if not recipient and doc.owner and not doc.owner.startswith("bot_user@") and doc.owner != "Administrator":
+        recipient = doc.owner.strip()
+
+    recipient = validate_email_address(recipient, throw=False) if recipient else ""
+    if not recipient:
+        frappe.log_error(
+            title="Vehicle Sticker Approval Email Skipped",
+            message=f"No valid resident email found for Flat {doc.flat} (Vehicle {doc.name}).",
+        )
+        return False
+
+    allotted_parking = "-"
+    if doc.vehicle_type == "Car":
+        allotted_parking = doc.get("parking_slot") or frappe.db.get_value(
+            "Parking Slot", {"owned_by": doc.flat, "slot_type": "Car"}, "name"
+        ) or "Open Parking"
+
+    portal_url = get_url("/resident/vehicles")
+    subject = f"Vehicle Sticker Approved — {doc.registration_number} (Flat {doc.flat}) — Ready for Collection"
+    message = f"""
+    <div style="font-family: Arial, Helvetica, sans-serif; max-width: 640px; margin: 0 auto; color: #222; font-size: 14px;">
+        <div style="background: #1a237e; color: #fff; padding: 14px 18px; border-radius: 6px 6px 0 0;">
+            <div style="font-size: 15px; font-weight: bold;">AOA, Kendriya Vihar Phase &ndash; III</div>
+            <div style="font-size: 13px; opacity: 0.9;">Vehicle Sticker Application Approved</div>
+        </div>
+        <div style="border: 1px solid #ddd; border-top: none; padding: 18px; border-radius: 0 0 6px 6px;">
+            <p>Dear <strong>{escape_html(resident_name)}</strong>,</p>
+            <p>Your vehicle sticker application has been <strong>approved</strong> by the AoA Managing Committee. Please collect your physical vehicle sticker from the <strong>AoA Estate Office</strong>.</p>
+            <table style="width: 100%; border-collapse: collapse; margin: 14px 0; font-size: 13px;">
+                <tr>
+                    <td style="padding: 8px 10px; border: 1px solid #ddd; background: #f8f9fa; font-weight: bold; width: 40%;">Flat No.</td>
+                    <td style="padding: 8px 10px; border: 1px solid #ddd;"><strong>{escape_html(doc.flat)}</strong></td>
+                </tr>
+                <tr>
+                    <td style="padding: 8px 10px; border: 1px solid #ddd; background: #f8f9fa; font-weight: bold;">Vehicle Registration No.</td>
+                    <td style="padding: 8px 10px; border: 1px solid #ddd;"><strong>{escape_html(doc.registration_number)}</strong></td>
+                </tr>
+                <tr>
+                    <td style="padding: 8px 10px; border: 1px solid #ddd; background: #f8f9fa; font-weight: bold;">Vehicle Type &amp; Model</td>
+                    <td style="padding: 8px 10px; border: 1px solid #ddd;">{escape_html(doc.vehicle_type)} &bull; {escape_html(doc.make or '')} {escape_html(doc.model or '')} ({escape_html(doc.color or '-')})</td>
+                </tr>
+                <tr>
+                    <td style="padding: 8px 10px; border: 1px solid #ddd; background: #f8f9fa; font-weight: bold;">Registered Owner</td>
+                    <td style="padding: 8px 10px; border: 1px solid #ddd;">{escape_html(doc.registered_owner_name or '-')}</td>
+                </tr>
+                <tr>
+                    <td style="padding: 8px 10px; border: 1px solid #ddd; background: #f8f9fa; font-weight: bold;">Allotted Parking</td>
+                    <td style="padding: 8px 10px; border: 1px solid #ddd;">{escape_html(allotted_parking)}</td>
+                </tr>
+                <tr>
+                    <td style="padding: 8px 10px; border: 1px solid #ddd; background: #f8f9fa; font-weight: bold;">UPI Payment Ref</td>
+                    <td style="padding: 8px 10px; border: 1px solid #ddd;">{escape_html(doc.get('payment_reference_no') or '-')}</td>
+                </tr>
+                <tr>
+                    <td style="padding: 8px 10px; border: 1px solid #ddd; background: #f8f9fa; font-weight: bold;">Sticker Status</td>
+                    <td style="padding: 8px 10px; border: 1px solid #ddd;"><strong style="color: #e65100;">Approved &mdash; Please collect from AoA Office</strong></td>
+                </tr>
+            </table>
+            <p style="font-size: 13px; color: #444;">
+                You can view your vehicle status in the Resident Portal:
+                <a href="{portal_url}" style="color: #1565c0; font-weight: bold;">My Vehicles &amp; Parking</a>
+            </p>
+        </div>
+    </div>
+    """
+
+    try:
+        frappe.sendmail(
+            recipients=[recipient],
+            subject=subject,
+            message=message,
+            reference_doctype="Resident Vehicle",
+            reference_name=doc.name,
+            now=True,
+        )
+        return True
+    except Exception as e:
+        frappe.log_error(
+            title="Vehicle Sticker Approval Email Error",
+            message=f"Failed to send approval email for {doc.name} to {recipient}: {str(e)}",
+        )
+        return False

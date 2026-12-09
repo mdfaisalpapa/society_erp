@@ -295,7 +295,11 @@ frappe.ready(function () {
                     </td>
                     <td>${payHtml}</td>
                     <td>${docsHtml}</td>
-                    <td>${getStatusBadge(v.approval_status)}${v.remarks ? `<div class="small text-danger mt-1" style="font-size:11px;">${escapeHtml(v.remarks)}</div>` : ''}</td>
+                    <td>
+                        <div>${getStatusBadge(v.approval_status)}</div>
+                        ${v.approval_status === 'Approved' ? (v.sticker_handed_over ? `<div class="mt-1"><span class="badge badge-info">🏷️ Sticker Issued</span>${v.sticker_handed_over_date ? `<div class="text-muted" style="font-size:10px;">${formatDate(v.sticker_handed_over_date)}</div>` : ''}</div>` : `<div class="mt-1"><span class="badge badge-warning text-dark">⏳ Awaiting Pickup</span></div>`) : ''}
+                        ${v.remarks ? `<div class="small text-danger mt-1" style="font-size:11px;">${escapeHtml(v.remarks)}</div>` : ''}
+                    </td>
                     <td class="text-right">
                         ${isPend ? `
                             ${isPaid ? `
@@ -310,7 +314,11 @@ frappe.ready(function () {
                             <button type="button" class="btn btn-sm btn-outline-danger py-1 px-2 btn-action" data-doctype="Resident Vehicle" data-docname="${v.name}" data-action="Rejected" data-title="Reject Vehicle Registration">
                                 ❌ Reject
                             </button>
-                        ` : `<span class="text-muted small">Processed</span>`}
+                        ` : (v.approval_status === 'Approved' && !v.sticker_handed_over ? `
+                            <button type="button" class="btn btn-sm btn-outline-info py-1 px-2 btn-action" data-doctype="Resident Vehicle" data-docname="${v.name}" data-action="Sticker Issued" data-title="Confirm Sticker Handover to Resident">
+                                🏷️ Mark Issued
+                            </button>
+                        ` : `<span class="text-muted small">Processed</span>`)}
                     </td>
                 </tr>
             `;
@@ -332,6 +340,14 @@ frappe.ready(function () {
                         <small class="text-muted font-weight-bold mr-1">Documents:</small> ${docsHtml}
                     </div>
                     ${v.remarks ? `<div class="small text-danger mb-2"><strong>Remarks:</strong> ${escapeHtml(v.remarks)}</div>` : ''}
+                    ${v.approval_status === 'Approved' ? `
+                        <div class="mb-2">
+                            ${v.sticker_handed_over
+                                ? `<span class="badge badge-info">🏷️ Sticker Issued</span> <span class="small text-muted">${v.sticker_handed_over_date ? formatDate(v.sticker_handed_over_date) : ''}</span>`
+                                : `<span class="badge badge-warning text-dark">⏳ Awaiting Pickup at AoA Office</span>`
+                            }
+                        </div>
+                    ` : ''}
                     ${isPend ? `
                         <div class="d-flex pt-2 border-top">
                             ${isPaid ? `
@@ -347,7 +363,13 @@ frappe.ready(function () {
                                 ❌ Reject
                             </button>
                         </div>
-                    ` : ''}
+                    ` : (v.approval_status === 'Approved' && !v.sticker_handed_over ? `
+                        <div class="pt-2 border-top">
+                            <button type="button" class="btn btn-outline-info btn-sm btn-block font-weight-bold btn-action" data-doctype="Resident Vehicle" data-docname="${v.name}" data-action="Sticker Issued" data-title="Confirm Sticker Handover to Resident">
+                                🏷️ Mark Sticker Issued
+                            </button>
+                        </div>
+                    ` : '')}
                 </div>
             `;
         });
