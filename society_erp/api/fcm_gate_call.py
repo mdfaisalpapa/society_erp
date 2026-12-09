@@ -159,7 +159,7 @@ def get_app_version():
 
 def deactivate_user_fcm_tokens(login_manager=None):
     """Deactivate FCM device tokens for the logging-out user so they stop receiving gate rings."""
-    user = getattr(frappe.session, "user", None)
+    user = getattr(login_manager, "user", None) or getattr(frappe.session, "user", None)
     if user and user not in ("Guest", "Administrator"):
         frappe.db.set_value("Resident Device Token", {"user": user, "is_active": 1}, "is_active", 0)
         frappe.db.commit()
