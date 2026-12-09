@@ -2106,6 +2106,20 @@ frappe.ready(function () {
     }
 
     // --- Data Fetching ---
+    let activeSubTabModule = null;
+    let isRestoringTab = false;
+
+    $(document).on("shown.bs.tab", 'a[data-toggle="pill"][data-module]', function (e) {
+        if (isRestoringTab) return;
+        const mod = $(e.target).data("module");
+        if (mod) {
+            activeSubTabModule = mod;
+            if (window.history && window.history.replaceState) {
+                window.history.replaceState(null, "", `#${mod}`);
+            }
+        }
+    });
+
     function loadCommitteeData() {
         $loading.removeClass("d-none");
         $panes.addClass("d-none");
@@ -2125,11 +2139,11 @@ frappe.ready(function () {
                     populateFlatFilter();
                     applyFilterAndRender();
 
-                    // Support deep linking via URL hash (e.g. /resident/committee#tenants) or query param
+                    // Preserve currently selected submenu, or support deep linking via URL hash / query param
                     const hashTab = (window.location.hash || "").replace("#pane-", "").replace("#tab-", "").replace("#", "").trim();
                     const urlParams = new URLSearchParams(window.location.search);
-                    const paramTab = urlParams.get("tab") || hashTab;
-                    const paramCat = urlParams.get("cat");
+                    const paramTab = activeSubTabModule || urlParams.get("tab") || hashTab;
+                    const paramCat = activeSubTabModule ? null : urlParams.get("cat");
 
                     // Map module/tab to its category
                     const tabToCat = {
@@ -2154,6 +2168,7 @@ frappe.ready(function () {
                     };
 
                     const targetCat = paramCat || (paramTab && tabToCat[paramTab]) || "resident_mgmt";
+                    isRestoringTab = true;
                     $(`#cat-tab-${targetCat}`).tab("show");
 
                     if (paramTab) {
@@ -2163,6 +2178,7 @@ frappe.ready(function () {
                         }
                         // Also ensure the target pane is shown
                         $(`#pane-${paramTab}`).addClass("show active").siblings().removeClass("show active");
+                        activeSubTabModule = paramTab;
                         if (paramTab === "resolutions") {
                             $filterResGroup.removeClass("d-none");
                             $filterPendingSwitchGroup.addClass("d-none");
@@ -2175,12 +2191,14 @@ frappe.ready(function () {
                         const $firstTabInCat = $(`#tabs-${targetCat} .nav-link:visible`).first();
                         if ($firstTabInCat.length) {
                             $firstTabInCat.tab("show");
+                            activeSubTabModule = $firstTabInCat.data("module") || null;
                             const targetPaneId = $firstTabInCat.attr("href");
                             if (targetPaneId) {
                                 $(targetPaneId).addClass("show active").siblings().removeClass("show active");
                             }
                         }
                     }
+                    isRestoringTab = false;
                 }
             },
             error: function () {
@@ -2210,6 +2228,7 @@ frappe.ready(function () {
 
     // Category pill click handler to auto-activate first visible sub-tab
     $('#committeeCategoryTabs a[data-toggle="pill"]').on("shown.bs.tab", function (e) {
+        if (isRestoringTab) return;
         const cat = $(e.target).data("cat");
         if (cat) {
             const $subTab = $(`#tabs-${cat} .nav-link:visible`).first();
