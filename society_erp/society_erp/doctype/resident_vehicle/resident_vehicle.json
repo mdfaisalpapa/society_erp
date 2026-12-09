@@ -21,6 +21,7 @@
   "flat",
   "owner_reference",
   "tenant_reference",
+  "family_member_reference",
   "rfid_number",
   "approval_status",
   "sticker_handed_over",
@@ -97,6 +98,12 @@
    "fieldtype": "Link",
    "label": "Tenant Reference",
    "options": "Tenants"
+  },
+  {
+   "fieldname": "family_member_reference",
+   "fieldtype": "Link",
+   "label": "Family Member Reference",
+   "options": "Family Members"
   },
   {
    "fieldname": "rc_copy",

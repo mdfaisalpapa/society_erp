@@ -424,6 +424,7 @@ frappe.ready(function () {
                     <td class="small">
                         <div class="font-weight-bold text-dark">${escapeHtml(v.resident_name || '-')} <span class="badge badge-light border text-muted">${escapeHtml(v.resident_role_label || v.belongs_to || 'Resident')}</span></div>
                         <div class="text-muted mt-1" style="font-size: 11px;">RC: ${escapeHtml(v.registered_owner_name || '-')} (${escapeHtml(v.relationship_to_resident || 'Self')})</div>
+                        ${v.family_member_name ? `<div class="mt-1" style="font-size: 11px;">👨‍👩‍👧 ${escapeHtml(v.family_member_name)} <span class="badge badge-${v.family_member_status === 'Verified' ? 'success' : 'warning text-dark'}">${escapeHtml(v.family_member_status)}</span></div>` : ''}
                     </td>
                     <td>${payHtml}</td>
                     <td>${docsHtml}</td>
@@ -466,6 +467,7 @@ frappe.ready(function () {
                         <div>🚗 ${escapeHtml(v.vehicle_type)} &bull; ${escapeHtml(v.make || '')} ${escapeHtml(v.model || '')} (${escapeHtml(v.color || '-')})</div>
                         <div>👤 Resident (${escapeHtml(v.resident_role_label || v.belongs_to || 'Resident')}): <strong>${escapeHtml(v.resident_name || '-')}</strong></div>
                         <div>🪪 RC Owner: ${escapeHtml(v.registered_owner_name || '-')} (${escapeHtml(v.relationship_to_resident || 'Self')})</div>
+                        ${v.family_member_name ? `<div>👨‍👩‍👧 Family Member: <strong>${escapeHtml(v.family_member_name)}</strong> (${escapeHtml(v.family_member_status)})</div>` : ''}
                         ${v.allotted_car_parking && v.allotted_car_parking !== '-' ? `<div>🅿️ Parking: <strong>${escapeHtml(v.allotted_car_parking)}</strong></div>` : ''}
                         ${v.payment_reference_no ? `<div class="mt-1 text-success">💳 Paid ₹${v.payment_amount || 50} &bull; UTR: <strong>${escapeHtml(v.payment_reference_no)}</strong> (${escapeHtml(v.payment_date || '')})</div>` : '<div class="mt-1 text-danger">⚠️ Unpaid / No UPI Payment details</div>'}
                     </div>

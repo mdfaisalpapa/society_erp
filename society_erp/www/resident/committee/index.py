@@ -222,6 +222,7 @@ def get_committee_data(module_type="all"):
                 "belongs_to",
                 "owner_reference",
                 "tenant_reference",
+                "family_member_reference",
                 "relationship_to_resident",
                 "approval_status",
                 "sticker_handed_over",
@@ -254,6 +255,7 @@ def get_committee_data(module_type="all"):
 
         owner_refs = {v.get("owner_reference") for v in vehicles if v.get("owner_reference")}
         tenant_refs = {v.get("tenant_reference") for v in vehicles if v.get("tenant_reference")}
+        family_refs = {v.get("family_member_reference") for v in vehicles if v.get("family_member_reference")}
         flats_needing_owner = {v.get("flat") for v in vehicles if v.get("flat") and not v.get("owner_reference") and not v.get("tenant_reference")}
 
         owner_name_map = {}
@@ -265,6 +267,11 @@ def get_committee_data(module_type="all"):
         if tenant_refs:
             for t in frappe.get_all("Tenants", filters={"name": ["in", list(tenant_refs)]}, fields=["name", "tenant_name"]):
                 tenant_name_map[t.name] = t.tenant_name
+
+        family_map = {}
+        if family_refs:
+            for fm in frappe.get_all("Family Members", filters={"name": ["in", list(family_refs)]}, fields=["name", "member_name", "relationship", "registration_status"]):
+                family_map[fm.name] = fm
 
         flat_owner_map = {}
         if flats_needing_owner:
@@ -287,6 +294,14 @@ def get_committee_data(module_type="all"):
             else:
                 v["resident_name"] = flat_owner_map.get(v.get("flat")) or "-"
                 v["resident_role_label"] = v.get("belongs_to") or "Owner"
+
+            fm = family_map.get(v.get("family_member_reference"))
+            if fm:
+                v["family_member_name"] = fm.member_name
+                v["family_member_status"] = fm.registration_status or "Pending"
+            else:
+                v["family_member_name"] = ""
+                v["family_member_status"] = ""
 
         vehicles.sort(key=lambda x: (0 if x.get("approval_status") == "Pending" else 1, str(x.get("flat"))))
         data["vehicles"] = vehicles

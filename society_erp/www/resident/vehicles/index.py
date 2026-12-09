@@ -41,6 +41,16 @@ def get_context(context):
     context.bike_eligible = max(0, 2 - bike_count)
     
     context.form_options = get_vehicle_form_options()
+    context.family_members = frappe.get_all(
+        "Family Members",
+        filters={
+            "parent_flat": owner.flat,
+            "registration_status": ["!=", "Rejected"],
+            "status": ["!=", "Inactive"],
+        },
+        fields=["name", "member_name", "relationship", "registration_status"],
+        order_by="member_name asc",
+    )
     context.all_flats = frappe.get_all("Customer", pluck="name", order_by="name asc")
 
     # Fetch Parking Slot Ownership Data

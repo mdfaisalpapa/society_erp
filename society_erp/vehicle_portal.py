@@ -28,6 +28,7 @@ def get_vehicles(for_user=None):
             "registration_number",
             "registered_owner_name",
             "relationship_to_resident",
+            "family_member_reference",
             "make",
             "model",
             "color",
@@ -147,6 +148,7 @@ def register_vehicle(
     registration_number,
     registered_owner_name,
     relationship_to_resident,
+    family_member_reference=None,
     rc_copy=None,
     noc=None,
     make=None,
@@ -211,6 +213,24 @@ def register_vehicle(
     )
     if relationship_to_resident not in valid_relationships:
         frappe.throw("Select a valid relationship to the resident.")
+
+    if relationship_to_resident == "Family(Residing)":
+        if not family_member_reference:
+            frappe.throw("Please select the residing Family Member (add them under Family Members first if not listed).")
+        fam = frappe.db.get_value(
+            "Family Members",
+            family_member_reference,
+            ["name", "parent_flat", "member_name", "registration_status", "status"],
+            as_dict=True,
+        )
+        if not fam or fam.parent_flat != owner.flat:
+            frappe.throw("Selected Family Member does not belong to this flat.")
+        if fam.registration_status == "Rejected" or fam.status == "Inactive":
+            frappe.throw("Selected Family Member is inactive or rejected. Please add an active Family Member.")
+        if not registered_owner_name:
+            registered_owner_name = fam.member_name
+    else:
+        family_member_reference = None
 
     if frappe.db.exists(
         "Resident Vehicle", {"registration_number": registration_number}
@@ -331,6 +351,7 @@ def register_vehicle(
         "flat": owner.flat,
         "owner_reference": owner.name if owner.resident_type == "Owner" else None,
         "tenant_reference": owner.name if owner.resident_type == "Tenant" else None,
+        "family_member_reference": family_member_reference if relationship_to_resident == "Family(Residing)" else None,
         "belongs_to": owner.resident_type,
         "vehicle_type": vehicle_type,
         "registration_number": registration_number,
@@ -485,6 +506,7 @@ def resubmit_rejected_vehicle(
     registration_number,
     registered_owner_name,
     relationship_to_resident,
+    family_member_reference=None,
     rc_copy=None,
     noc=None,
     make=None,
@@ -526,6 +548,24 @@ def resubmit_rejected_vehicle(
     )
     if relationship_to_resident not in valid_relationships:
         frappe.throw("Select a valid relationship to the resident.")
+
+    if relationship_to_resident == "Family(Residing)":
+        if not family_member_reference:
+            frappe.throw("Please select the residing Family Member (add them under Family Members first if not listed).")
+        fam = frappe.db.get_value(
+            "Family Members",
+            family_member_reference,
+            ["name", "parent_flat", "member_name", "registration_status", "status"],
+            as_dict=True,
+        )
+        if not fam or fam.parent_flat != doc.flat:
+            frappe.throw("Selected Family Member does not belong to this flat.")
+        if fam.registration_status == "Rejected" or fam.status == "Inactive":
+            frappe.throw("Selected Family Member is inactive or rejected. Please add an active Family Member.")
+        if not registered_owner_name:
+            registered_owner_name = fam.member_name
+    else:
+        family_member_reference = None
 
     dup = frappe.db.get_value(
         "Resident Vehicle",
@@ -601,6 +641,7 @@ def resubmit_rejected_vehicle(
     doc.registration_number = registration_number
     doc.registered_owner_name = registered_owner_name
     doc.relationship_to_resident = relationship_to_resident
+    doc.family_member_reference = family_member_reference if relationship_to_resident == "Family(Residing)" else None
     doc.make = make or None
     doc.model = model or None
     doc.color = color or None

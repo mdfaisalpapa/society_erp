@@ -163,6 +163,7 @@
                                     data-reg="{{ v.registration_number or '' }}"
                                     data-owner="{{ v.registered_owner_name or '' }}"
                                     data-rel="{{ v.relationship_to_resident or '' }}"
+                                    data-family="{{ v.family_member_reference or '' }}"
                                     data-make="{{ v.make or '' }}"
                                     data-model="{{ v.model or '' }}"
                                     data-color="{{ v.color or '' }}"
@@ -296,6 +297,25 @@
                                     <option value="{{ rel }}">{{ rel }}</option>
                                 {% endfor %}
                             </select>
+                        </div>
+
+                        <div class="col-md-12 form-group" id="family-member-group" style="display: none;">
+                            <label>Select Residing Family Member <span class="text-danger">*</span></label>
+                            <select class="form-control" id="family_member_reference">
+                                <option value="">Select Family Member...</option>
+                                {% for fm in family_members %}
+                                    <option value="{{ fm.name }}" data-name="{{ fm.member_name }}">
+                                        {{ fm.member_name }} ({{ fm.relationship or 'Family' }} &mdash; {{ fm.registration_status or 'Pending' }})
+                                    </option>
+                                {% endfor %}
+                            </select>
+                            {% if not family_members %}
+                            <div class="alert alert-warning py-2 px-3 small mt-2 mb-0">
+                                ⚠️ No active family members found for your flat. Please <a href="/resident/family" class="font-weight-bold">add the family member first</a> before registering a vehicle under <em>Family(Residing)</em>.
+                            </div>
+                            {% else %}
+                            <small class="text-muted">Not listed? <a href="/resident/family" target="_blank">Add Family Member first</a>. No NOC is required for residing family members.</small>
+                            {% endif %}
                         </div>
 
                         <div class="col-md-4 form-group">

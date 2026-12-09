@@ -44,15 +44,31 @@ frappe.ready(function() {
         }
     });
 
-    // 3. Toggle NOC Field based on Relationship
+    // 3. Toggle Family Member & NOC Fields based on Relationship
     $('#relationship').on('change', function() {
         let rel = $(this).val();
-        if (rel === 'Self' || rel === 'Family(Residing)') {
+        if (rel === 'Family(Residing)') {
+            $('#family-member-group').show();
+            $('#family_member_reference').prop('required', true);
+            $('#noc-group').hide();
+            $('#noc_file').prop('required', false);
+        } else if (rel === 'Self' || !rel) {
+            $('#family-member-group').hide();
+            $('#family_member_reference').prop('required', false).val('');
             $('#noc-group').hide();
             $('#noc_file').prop('required', false);
         } else {
+            $('#family-member-group').hide();
+            $('#family_member_reference').prop('required', false).val('');
             $('#noc-group').show();
-            $('#noc_file').prop('required', true);
+            $('#noc_file').prop('required', !Boolean($('#existing_noc_url').val()));
+        }
+    });
+
+    $('#family_member_reference').on('change', function() {
+        const memName = $(this).find('option:selected').data('name');
+        if (memName) {
+            $('#owner_name').val(memName);
         }
     });
 
@@ -202,6 +218,8 @@ frappe.ready(function() {
         $('#make').empty().append('<option value="">Select Type First</option>').prop('disabled', true);
         $('#model').empty().append('<option value="">Select Make First</option>').prop('disabled', true);
         $('#noc-group').hide();
+        $('#family-member-group').hide();
+        $('#family_member_reference').prop('required', false).val('');
         const todayStr = new Date().toISOString().split('T')[0];
         $('#payment_date').val(todayStr);
     });
@@ -232,6 +250,7 @@ frappe.ready(function() {
         $('#reg_no').val($b.data('reg') || '');
         $('#owner_name').val($b.data('owner') || '');
         $('#relationship').val($b.data('rel') || '').trigger('change');
+        $('#family_member_reference').val($b.data('family') || '');
         $('#color').val($b.data('color') || '');
         $('#payment_reference_no').val($b.data('utr') || '');
         $('#payment_date').val($b.data('pdate') || new Date().toISOString().split('T')[0]);
@@ -340,6 +359,7 @@ frappe.ready(function() {
                 registration_number: cleanReg,
                 registered_owner_name: $('#owner_name').val(),
                 relationship_to_resident: $('#relationship').val(),
+                family_member_reference: $('#relationship').val() === 'Family(Residing)' ? ($('#family_member_reference').val() || '') : '',
                 make: $('#make').val(),
                 model: $('#model').val(),
                 color: $('#color').val(),
