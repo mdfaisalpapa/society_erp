@@ -824,6 +824,9 @@ def update_item_status(doctype, docname, action, remarks=None, payment_reference
             elif action == "Approved":
                 doc.rejection_remarks = None
 
+    if action == "Rejected":
+        doc.flags.ignore_mandatory = True
+
     doc.save(ignore_permissions=True)
     frappe.db.commit()
 
