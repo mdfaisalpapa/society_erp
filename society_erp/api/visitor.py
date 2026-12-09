@@ -161,6 +161,12 @@ def notify_resident_of_visitor_entry(doc, method=None):
     except Exception as e:
         frappe.log_error(f"Failed to send visitor gate push notification: {e}", "Visitor Push Error")
 
+    try:
+        from society_erp.api.fcm_gate_call import send_gate_call_fcm
+        send_gate_call_fcm(doc)
+    except Exception as e:
+        frappe.log_error(f"Failed to send FCM gate call push: {e}", "FCM Gate Call Error")
+
 
 @frappe.whitelist(methods=["POST"])
 def respond_visitor_entry(visitor_log_id: str, action: str) -> dict:

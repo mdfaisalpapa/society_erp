@@ -179,12 +179,13 @@ frappe.ready(function () {
             const callBtn = v.resident_phone
                 ? `<a href="tel:${escapeHtml(v.resident_phone)}" class="btn btn-sm btn-outline-primary font-weight-bold ml-1" title="Call ${escapeHtml(v.resident_contact_name || v.resident)}">${callLabel}</a>`
                 : "";
+            const ringBtn = `<button type="button" class="btn btn-sm btn-warning text-dark font-weight-bold ml-1 btn-ring-resident" data-id="${v.name}" title="Ring Resident App">🔔 Ring</button>`;
             const actionBtn = v.status === "Approved"
                 ? `<button type="button" class="btn btn-sm btn-success font-weight-bold btn-gate-status" data-id="${v.name}" data-action="Entered">✅ Check-In</button>`
                 : (v.status === "Entered"
                     ? `<button type="button" class="btn btn-sm btn-outline-secondary font-weight-bold btn-gate-status" data-id="${v.name}" data-action="Exited">🚪 Check-Out</button>`
                     : (v.status === "Pending"
-                        ? `<span class="text-muted small mr-1">Awaiting Resident</span>${callBtn}`
+                        ? `<span class="text-muted small mr-1">Awaiting Resident</span>${ringBtn}${callBtn}`
                         : `<span class="text-muted small">-</span>`));
 
             const timeInfo = [
@@ -223,7 +224,7 @@ frappe.ready(function () {
                         ${v.vehicle_number ? `<div>🚗 Vehicle: <code>${escapeHtml(v.vehicle_number)}</code></div>` : ""}
                         ${v.visitor_photo ? `<div class="mt-1"><a href="${v.visitor_photo}" target="_blank" class="badge badge-light border text-primary">📷 View Visitor Photo</a></div>` : ""}
                     </div>
-                    ${v.status === "Approved" || v.status === "Entered" || (v.status === "Pending" && v.resident_phone) ? `<div class="pt-2 border-top">${actionBtn}</div>` : ""}
+                    ${v.status === "Approved" || v.status === "Entered" || v.status === "Pending" ? `<div class="pt-2 border-top">${actionBtn}</div>` : ""}
                 </div>
             `;
         });
@@ -708,6 +709,24 @@ frappe.ready(function () {
             },
             error: function () {
                 $btn.prop("disabled", false).text("Notify Resident & Log");
+            }
+        });
+    });
+
+    $(document).on("click", ".btn-ring-resident", function () {
+        const $b = $(this).prop("disabled", true);
+        frappe.call({
+            method: "society_erp.api.fcm_gate_call.ring_resident_gate_call",
+            args: { visitor_log_id: $b.data("id") },
+            callback: function (r) {
+                $b.prop("disabled", false);
+                const res = r && r.message;
+                if (res) {
+                    showAlert(res.message, res.status === "success" ? "success" : "warning");
+                }
+            },
+            error: function () {
+                $b.prop("disabled", false);
             }
         });
     });
