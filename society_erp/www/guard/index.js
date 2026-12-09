@@ -24,17 +24,112 @@ frappe.ready(function () {
         return `<span class="badge badge-light border">${escapeHtml(status)}</span>`;
     }
 
-    function loadGuardData() {
+    const CACHE_KEY = "kvc3_guard_cache_v1";
+    const QUEUE_KEY = "kvc3_guard_pending_actions_v1";
+
+    function updateSyncStatus(isOnline, timestampStr) {
+        const $el = $("#guard-sync-status");
+        const ts = timestampStr || new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", second: "2-digit" });
+        if (isOnline) {
+            $el.removeClass("badge-warning text-dark badge-light").addClass("badge-success").text(`🟢 Online • Synced ${ts}`);
+        } else {
+            $el.removeClass("badge-success badge-light").addClass("badge-warning text-dark").text(`🟠 Offline Cache (${ts})`);
+        }
+    }
+
+    function saveGuardCache(data) {
+        try {
+            const payload = { data, cachedAt: new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", second: "2-digit" }) };
+            localStorage.setItem(CACHE_KEY, JSON.stringify(payload));
+            updateSyncStatus(true, payload.cachedAt);
+        } catch (e) {}
+    }
+
+    function loadGuardCache() {
+        try {
+            const raw = localStorage.getItem(CACHE_KEY);
+            if (!raw) return false;
+            const parsed = JSON.parse(raw);
+            if (parsed && parsed.data) {
+                guardData = parsed.data;
+                applyGuardCountsAndRender();
+                updateSyncStatus(false, parsed.cachedAt || "Cached");
+                return true;
+            }
+        } catch (e) {}
+        return false;
+    }
+
+    function getPendingQueue() {
+        try {
+            return JSON.parse(localStorage.getItem(QUEUE_KEY) || "[]");
+        } catch (e) {
+            return [];
+        }
+    }
+
+    function savePendingQueue(queue) {
+        try {
+            localStorage.setItem(QUEUE_KEY, JSON.stringify(queue));
+        } catch (e) {}
+        const $qb = $("#guard-queue-badge");
+        if (queue.length) {
+            $qb.removeClass("d-none").text(`⏳ ${queue.length} pending sync`);
+        } else {
+            $qb.addClass("d-none").text("");
+        }
+    }
+
+    function enqueueAction(method, args) {
+        const q = getPendingQueue();
+        q.push({ method, args, queuedAt: Date.now() });
+        savePendingQueue(q);
+    }
+
+    async function flushPendingQueue() {
+        const q = getPendingQueue();
+        if (!q.length) return;
+        const remaining = [];
+        for (const item of q) {
+            try {
+                await new Promise((resolve, reject) => {
+                    frappe.call({
+                        method: item.method,
+                        args: item.args,
+                        callback: r => (r && !r.exc ? resolve(r) : reject(r)),
+                        error: err => reject(err)
+                    });
+                });
+            } catch (e) {
+                remaining.push(item);
+            }
+        }
+        savePendingQueue(remaining);
+    }
+
+    function applyGuardCountsAndRender() {
+        const c = guardData.counts || {};
+        $("#gbadge-visitors").text((c.pending || 0) + (c.approved || 0));
+        $("#gbadge-permits").text(c.permits || 0);
+        $("#gbadge-vehicles").text(c.vehicles || 0);
+        renderAll();
+    }
+
+    async function loadGuardData() {
+        await flushPendingQueue();
         frappe.call({
             method: "society_erp.www.guard.index.get_guard_dashboard_data",
             callback: function (r) {
                 if (r && r.message) {
                     guardData = r.message;
-                    const c = guardData.counts || {};
-                    $("#gbadge-visitors").text((c.pending || 0) + (c.approved || 0));
-                    $("#gbadge-permits").text(c.permits || 0);
-                    $("#gbadge-vehicles").text(c.vehicles || 0);
-                    renderAll();
+                    applyGuardCountsAndRender();
+                    saveGuardCache(guardData);
+                }
+            },
+            error: function () {
+                if (!loadGuardCache()) {
+                    updateSyncStatus(false, "No Cache");
+                    showAlert("⚠️ Network unreachable and no cached gate data available yet.", "warning");
                 }
             }
         });
@@ -366,6 +461,56 @@ frappe.ready(function () {
         }
     });
 
+    function renderVerifyResult(res, isOffline) {
+        const $out = $("#passcode-result").removeClass("d-none");
+        if (!res || !res.valid) {
+            $out.html(`<div class="alert alert-danger py-2 px-3 small mb-0">❌ ${escapeHtml((res && res.message) || ("Invalid/Inactive Pass: " + ((res && res.status) || "")))}</div>`);
+            return;
+        }
+        const checkInBtn = res.type === "Visitor" && res.status === "Approved"
+            ? `<button type="button" class="btn btn-sm btn-success ml-2 font-weight-bold btn-gate-status" data-id="${res.docname}" data-action="Entered">✅ Check-In Now</button>`
+            : (res.type === "Contractor Worker"
+                ? `<button type="button" class="btn btn-sm btn-success ml-2 font-weight-bold btn-worker-checkin" data-id="${res.docname}">✅ Allow Entry (Check-In)</button>`
+                : "");
+        $out.html(`
+            <div class="alert alert-success py-2 px-3 small mb-0 d-flex justify-content-between align-items-center flex-wrap">
+                <div>
+                    ✅ <strong>${escapeHtml(res.type)}: ${escapeHtml(res.name)}</strong> &bull; Flat: <strong>${escapeHtml(res.flat)}</strong> &bull; ${escapeHtml(res.status)}
+                    ${isOffline ? `<span class="badge badge-warning text-dark ml-1">Offline Cache</span>` : ""}
+                </div>
+                ${checkInBtn}
+            </div>
+        `);
+    }
+
+    function verifyPasscodeOffline(code) {
+        const v = (guardData.visitors || []).find(x => (x.passcode || "").trim() === code);
+        if (v) {
+            return {
+                valid: ["Approved", "Pre-Approved"].includes(v.status),
+                type: "Visitor",
+                docname: v.name,
+                flat: v.resident,
+                name: v.visitor_name,
+                status: v.status
+            };
+        }
+        for (const p of (guardData.permits || [])) {
+            const wp = (p.passes || []).find(x => (x.passcode || "").trim() === code);
+            if (wp) {
+                return {
+                    valid: true,
+                    type: "Contractor Worker",
+                    docname: wp.name,
+                    flat: p.flat_number,
+                    name: wp.worker_name,
+                    status: `Worker: Active | Permit: Approved`
+                };
+            }
+        }
+        return { valid: false, message: `No cached Visitor or Worker Pass found for '${code}'.` };
+    }
+
     $("#form-verify-passcode").on("submit", function (e) {
         e.preventDefault();
         const code = $("#guard-passcode-input").val().trim();
@@ -374,25 +519,11 @@ frappe.ready(function () {
             method: "society_erp.www.guard.index.verify_gate_passcode",
             args: { passcode: code },
             callback: function (r) {
-                const res = r && r.message;
-                const $out = $("#passcode-result").removeClass("d-none");
-                if (!res || !res.valid) {
-                    $out.html(`<div class="alert alert-danger py-2 px-3 small mb-0">❌ ${escapeHtml((res && res.message) || ("Invalid/Inactive Pass: " + ((res && res.status) || "")))}</div>`);
-                    return;
-                }
-                const checkInBtn = res.type === "Visitor" && res.status === "Approved"
-                    ? `<button type="button" class="btn btn-sm btn-success ml-2 font-weight-bold btn-gate-status" data-id="${res.docname}" data-action="Entered">✅ Check-In Now</button>`
-                    : (res.type === "Contractor Worker"
-                        ? `<button type="button" class="btn btn-sm btn-success ml-2 font-weight-bold btn-worker-checkin" data-id="${res.docname}">✅ Allow Entry (Check-In)</button>`
-                        : "");
-                $out.html(`
-                    <div class="alert alert-success py-2 px-3 small mb-0 d-flex justify-content-between align-items-center flex-wrap">
-                        <div>
-                            ✅ <strong>${escapeHtml(res.type)}: ${escapeHtml(res.name)}</strong> &bull; Flat: <strong>${escapeHtml(res.flat)}</strong> &bull; ${escapeHtml(res.status)}
-                        </div>
-                        ${checkInBtn}
-                    </div>
-                `);
+                renderVerifyResult(r && r.message, false);
+            },
+            error: function () {
+                updateSyncStatus(false);
+                renderVerifyResult(verifyPasscodeOffline(code), true);
             }
         });
     });
@@ -450,24 +581,44 @@ frappe.ready(function () {
             },
             error: function () {
                 $b.prop("disabled", false);
+                enqueueAction("society_erp.www.guard.index.log_worker_gate_entry", { worker_pass_id: $b.data("id") });
+                showAlert("🟠 Offline: Worker check-in queued and will sync automatically when online.", "warning");
+                $("#passcode-result").addClass("d-none").empty();
             }
         });
     });
 
     $(document).on("click", ".btn-gate-status", function () {
         const $b = $(this);
+        const docId = $b.data("id");
+        const act = $b.data("action");
         frappe.call({
             method: "society_erp.www.guard.index.update_visitor_gate_status",
-            args: { visitor_log_id: $b.data("id"), action: $b.data("action") },
+            args: { visitor_log_id: docId, action: act },
             callback: function (r) {
                 if (r && r.message && r.message.status === "success") {
                     showAlert(r.message.message, "success");
                     $("#passcode-result").addClass("d-none").empty();
                     loadGuardData();
                 }
+            },
+            error: function () {
+                enqueueAction("society_erp.www.guard.index.update_visitor_gate_status", { visitor_log_id: docId, action: act });
+                const v = (guardData.visitors || []).find(x => x.name === docId);
+                if (v) v.status = act;
+                saveGuardCache(guardData);
+                updateSyncStatus(false);
+                renderAll();
+                showAlert(`🟠 Offline: Marked ${act} locally and queued for sync.`, "warning");
+                $("#passcode-result").addClass("d-none").empty();
             }
         });
     });
 
+    // Hydrate immediately from cache on boot, then sync live and every 60 seconds
+    loadGuardCache();
+    savePendingQueue(getPendingQueue());
     loadGuardData();
+    setInterval(loadGuardData, 60000);
+    window.addEventListener("online", loadGuardData);
 });
