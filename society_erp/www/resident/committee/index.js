@@ -1666,7 +1666,7 @@ frappe.ready(function () {
                         <span class="badge badge-primary font-weight-bold">${summary.total_tanker_kl} kL Total Inflow</span>
                     </div>
                     <div class="card-body p-0">
-                        <div class="table-responsive">
+                        <div class="d-none d-md-block table-responsive">
                             <table class="table table-hover align-middle mb-0">
                                 <thead class="thead-light">
                                     <tr>
@@ -1679,6 +1679,7 @@ frappe.ready(function () {
                                 </thead>
                                 <tbody>
             `;
+            let tankerCardsHtml = `<div class="d-md-none p-3">`;
             summary.tankers.forEach(t => {
                 const targetDisplay = t.target_block 
                     ? `<strong>${t.target_sump}</strong> (Block ${t.target_block})` 
@@ -1711,11 +1712,30 @@ frappe.ready(function () {
                         </td>
                     </tr>
                 `;
+
+                tankerCardsHtml += `
+                    <div class="card p-3 mb-2 border shadow-sm">
+                        <div class="d-flex justify-content-between align-items-center mb-1">
+                            <strong class="text-dark">${escapeHtml(t.vehicle_number)}</strong>
+                            <span class="badge badge-info font-weight-bold">${t.capacity_kl} kL</span>
+                        </div>
+                        <div class="small text-muted mb-1">
+                            ${t.delivery_time ? `🕒 ${t.delivery_time.substring(0, 5)} &bull; ` : ''}Target: ${targetDisplay}
+                        </div>
+                        <div class="small mb-2">
+                            🏢 ${escapeHtml(t.supplier || 'Private Vendor')}
+                            ${t.delivery_challan_no ? `<span class="text-muted ml-1">(Challan: ${escapeHtml(t.delivery_challan_no)})</span>` : ''}
+                        </div>
+                        <div>${challanLink} ${photoLink}</div>
+                    </div>
+                `;
             });
+            tankerCardsHtml += `</div>`;
             html += `
                                 </tbody>
                             </table>
                         </div>
+                        ${tankerCardsHtml}
                     </div>
                 </div>
             `;
