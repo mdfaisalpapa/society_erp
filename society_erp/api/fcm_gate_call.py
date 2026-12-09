@@ -143,3 +143,15 @@ def respond_gate_call_from_app(visitor_log_id, action):
     """Called by native Android GateCallActionReceiver / GateCallActivity to allow or deny entry."""
     from society_erp.api.visitor import respond_visitor_entry
     return respond_visitor_entry(visitor_log_id=visitor_log_id, action=action)
+
+
+@frappe.whitelist(allow_guest=True)
+def get_app_version():
+    """Return latest Android APK version metadata for in-app self-update checks."""
+    return {
+        "version_code": int(frappe.conf.get("android_app_version_code") or 1),
+        "version_name": str(frappe.conf.get("android_app_version_name") or "1.0.0"),
+        "apk_url": str(frappe.conf.get("android_app_apk_url") or ""),
+        "force_update": bool(frappe.conf.get("android_app_force_update") or False),
+        "release_notes": str(frappe.conf.get("android_app_release_notes") or ""),
+    }
