@@ -258,7 +258,10 @@
 
 function syncNativeAndroidFcm() {
     if (!window.Kvc3Android) return;
-    if (typeof window.Kvc3Android.getFcmToken === "function" && window.frappe && frappe.session && frappe.session.user && frappe.session.user !== "Guest") {
+    if (!window.frappe || !frappe.session || !frappe.session.user || frappe.session.user === "Guest") {
+        return;
+    }
+    if (typeof window.Kvc3Android.getFcmToken === "function") {
         const tok = window.Kvc3Android.getFcmToken();
         if (tok) {
             frappe.call({
