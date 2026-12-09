@@ -222,6 +222,7 @@ def get_committee_data(module_type="all"):
                 "belongs_to",
                 "relationship_to_resident",
                 "approval_status",
+                "parking_slot",
                 "rfid_number",
                 "payment_reference_no",
                 "payment_date",
@@ -236,6 +237,22 @@ def get_committee_data(module_type="all"):
             order_by="creation desc",
             limit_page_length=150,
         )
+        car_slots = frappe.get_all(
+            "Parking Slot",
+            filters={"slot_type": "Car"},
+            fields=["name", "owned_by"],
+        )
+        flat_car_slot = {}
+        for s in car_slots:
+            if s.owned_by and s.owned_by not in flat_car_slot:
+                flat_car_slot[s.owned_by] = s.name
+
+        for v in vehicles:
+            if v.get("vehicle_type") == "Car":
+                v["allotted_car_parking"] = v.get("parking_slot") or flat_car_slot.get(v.get("flat")) or "Open Parking"
+            else:
+                v["allotted_car_parking"] = v.get("parking_slot") or "-"
+
         vehicles.sort(key=lambda x: (0 if x.get("approval_status") == "Pending" else 1, str(x.get("flat"))))
         data["vehicles"] = vehicles
 

@@ -240,6 +240,7 @@ frappe.ready(function () {
                             <th>Flat</th>
                             <th>Vehicle No</th>
                             <th>Type & Model</th>
+                            <th>Allotted Parking</th>
                             <th>Resident / Owner</th>
                             <th>UPI Payment</th>
                             <th>Documents</th>
@@ -286,6 +287,9 @@ frappe.ready(function () {
                         <div class="text-muted">${escapeHtml(v.make || '')} ${escapeHtml(v.model || '')}</div>
                     </td>
                     <td class="small">
+                        ${v.allotted_car_parking && v.allotted_car_parking !== '-' ? `<span class="badge badge-light border text-dark font-monospace">🅿️ ${escapeHtml(v.allotted_car_parking)}</span>` : '<span class="text-muted">-</span>'}
+                    </td>
+                    <td class="small">
                         <div>${escapeHtml(v.registered_owner_name || '-')}</div>
                         <span class="badge badge-light text-muted border">${escapeHtml(v.relationship_to_resident || v.belongs_to || 'Resident')}</span>
                     </td>
@@ -321,6 +325,7 @@ frappe.ready(function () {
                     <div class="small text-muted mb-2">
                         <div>🚗 ${escapeHtml(v.vehicle_type)} &bull; ${escapeHtml(v.make || '')} ${escapeHtml(v.model || '')} (${escapeHtml(v.color || '-')})</div>
                         <div>👤 Reg Owner: ${escapeHtml(v.registered_owner_name || '-')} (${escapeHtml(v.relationship_to_resident || 'Self')})</div>
+                        ${v.allotted_car_parking && v.allotted_car_parking !== '-' ? `<div>🅿️ Parking: <strong>${escapeHtml(v.allotted_car_parking)}</strong></div>` : ''}
                         ${v.payment_reference_no ? `<div class="mt-1 text-success">💳 Paid ₹${v.payment_amount || 50} &bull; UTR: <strong>${escapeHtml(v.payment_reference_no)}</strong> (${escapeHtml(v.payment_date || '')})</div>` : '<div class="mt-1 text-danger">⚠️ Unpaid / No UPI Payment details</div>'}
                     </div>
                     <div class="mb-2">
