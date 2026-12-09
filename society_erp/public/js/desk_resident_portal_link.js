@@ -19,7 +19,17 @@
             userMenu.insertBefore(item, userMenu.firstChild);
         }
 
-        return Boolean(document.getElementById("kvc3-desk-resident-link"));
+        // Mobile / Frappe v16 /desk fallback: floating pill above bottom bar
+        if (!document.getElementById("kvc3-desk-resident-link") && !document.getElementById("kvc3-desk-floating-resident-link")) {
+            const btn = document.createElement("a");
+            btn.id = "kvc3-desk-floating-resident-link";
+            btn.href = "/resident";
+            btn.textContent = "🏠 Resident Portal";
+            btn.style.cssText = "position:fixed;right:14px;bottom:68px;z-index:1050;background:#1a237e;color:#fff;padding:8px 14px;border-radius:999px;font-size:12px;font-weight:700;text-decoration:none;box-shadow:0 4px 12px rgba(0,0,0,0.22);";
+            document.body.appendChild(btn);
+        }
+
+        return Boolean(document.getElementById("kvc3-desk-resident-link") || document.getElementById("kvc3-desk-floating-resident-link"));
     }
 
     let attempts = 0;
