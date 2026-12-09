@@ -110,7 +110,7 @@ scheduler_events = {
 
 # Include custom frontend script on Desk & public/login pages
 app_include_js = [
-    "/assets/society_erp/js/desk_resident_portal_link.js",
+    "/assets/society_erp/js/desk_resident_portal_link.js?v=2",
 ]
 # Inject script into the public frontend (including the /login page)
 web_include_js = [
