@@ -77,10 +77,31 @@ def get_guard_dashboard_data():
         order_by="creation desc",
         limit_page_length=150,
     )
+    flats = {v.resident for v in visitors if v.resident}
+    flat_contacts = {}
+    if flats:
+        for t in frappe.get_all(
+            "Tenants",
+            filters={"flat": ["in", list(flats)], "active": 1},
+            fields=["flat", "tenant_name", "mobile_no"],
+        ):
+            if t.flat and t.mobile_no and t.flat not in flat_contacts:
+                flat_contacts[t.flat] = {"name": t.tenant_name, "phone": t.mobile_no}
+        for o in frappe.get_all(
+            "Owners",
+            filters={"flat": ["in", list(flats)], "active": 1},
+            fields=["flat", "owner_name", "mobile_no"],
+        ):
+            if o.flat and o.mobile_no and o.flat not in flat_contacts:
+                flat_contacts[o.flat] = {"name": o.owner_name, "phone": o.mobile_no}
+
     for v in visitors:
         v["formatted_date"] = format_date(v.expected_date, "dd-MM-yyyy") if v.expected_date else "-"
         v["in_time_str"] = str(v.in_time)[11:16] if v.in_time else ""
         v["out_time_str"] = str(v.out_time)[11:16] if v.out_time else ""
+        contact = flat_contacts.get(v.resident) or {}
+        v["resident_phone"] = contact.get("phone") or ""
+        v["resident_contact_name"] = contact.get("name") or ""
 
     permits = frappe.get_all(
         "Work Permit",

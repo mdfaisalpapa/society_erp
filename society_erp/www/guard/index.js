@@ -173,11 +173,16 @@ frappe.ready(function () {
         let cardsHtml = `<div class="d-md-none">`;
 
         list.forEach(v => {
+            const callBtn = v.resident_phone
+                ? `<a href="tel:${escapeHtml(v.resident_phone)}" class="btn btn-sm btn-outline-primary font-weight-bold ml-1" title="Call ${escapeHtml(v.resident_contact_name || v.resident)} (${escapeHtml(v.resident_phone)})">📞 Call</a>`
+                : "";
             const actionBtn = v.status === "Approved"
                 ? `<button type="button" class="btn btn-sm btn-success font-weight-bold btn-gate-status" data-id="${v.name}" data-action="Entered">✅ Check-In</button>`
                 : (v.status === "Entered"
                     ? `<button type="button" class="btn btn-sm btn-outline-secondary font-weight-bold btn-gate-status" data-id="${v.name}" data-action="Exited">🚪 Check-Out</button>`
-                    : `<span class="text-muted small">${v.status === "Pending" ? "Awaiting Resident" : "-"}</span>`);
+                    : (v.status === "Pending"
+                        ? `<span class="text-muted small mr-1">Awaiting Resident</span>${callBtn}`
+                        : `<span class="text-muted small">-</span>`));
 
             const timeInfo = [
                 v.in_time_str ? `In: ${escapeHtml(v.in_time_str)}` : "",
@@ -211,7 +216,7 @@ frappe.ready(function () {
                         ${v.passcode ? `<div>🔑 Passcode: <code>${escapeHtml(v.passcode)}</code></div>` : ""}
                         ${v.vehicle_number ? `<div>🚗 Vehicle: <code>${escapeHtml(v.vehicle_number)}</code></div>` : ""}
                     </div>
-                    ${v.status === "Approved" || v.status === "Entered" ? `<div class="pt-2 border-top">${actionBtn}</div>` : ""}
+                    ${v.status === "Approved" || v.status === "Entered" || (v.status === "Pending" && v.resident_phone) ? `<div class="pt-2 border-top">${actionBtn}</div>` : ""}
                 </div>
             `;
         });
