@@ -203,10 +203,9 @@ frappe.ready(function () {
                         </div>
                         <div>📅 Period: ${formatDate(t.start_date)} to ${formatDate(t.end_date)}</div>
                     </div>
-                    <div class="mb-2">
+                    <div class="mb-3">
                         <small class="text-muted font-weight-bold mr-1">Documents:</small> ${docsHtml}
                     </div>
-                    ${v.remarks ? `<div class="small text-danger mb-2"><strong>Remarks:</strong> ${escapeHtml(v.remarks)}</div>` : ''}
                     ${isPend ? `
                         <div class="d-flex pt-2 border-top">
                             <button type="button" class="btn btn-success btn-sm flex-grow-1 mr-2 font-weight-bold btn-action" data-doctype="Tenants" data-docname="${t.name}" data-action="Verified Physically" data-title="Approve & Verify Tenant">
@@ -324,9 +323,10 @@ frappe.ready(function () {
                         <div>👤 Reg Owner: ${escapeHtml(v.registered_owner_name || '-')} (${escapeHtml(v.relationship_to_resident || 'Self')})</div>
                         ${v.payment_reference_no ? `<div class="mt-1 text-success">💳 Paid ₹${v.payment_amount || 50} &bull; UTR: <strong>${escapeHtml(v.payment_reference_no)}</strong> (${escapeHtml(v.payment_date || '')})</div>` : '<div class="mt-1 text-danger">⚠️ Unpaid / No UPI Payment details</div>'}
                     </div>
-                    <div class="mb-3">
+                    <div class="mb-2">
                         <small class="text-muted font-weight-bold mr-1">Documents:</small> ${docsHtml}
                     </div>
+                    ${v.remarks ? `<div class="small text-danger mb-2"><strong>Remarks:</strong> ${escapeHtml(v.remarks)}</div>` : ''}
                     ${isPend ? `
                         <div class="d-flex pt-2 border-top">
                             ${isPaid ? `
