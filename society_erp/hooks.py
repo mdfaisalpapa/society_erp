@@ -108,8 +108,10 @@ scheduler_events = {
     ]
 }
 
-# Include custom frontend script on public/login pages
-#app_include_js = "/assets/society_erp/js/login_redirect.js"
+# Include custom frontend script on Desk & public/login pages
+app_include_js = [
+    "/assets/society_erp/js/desk_resident_portal_link.js",
+]
 # Inject script into the public frontend (including the /login page)
 web_include_js = [
     "/assets/society_erp/js/lib/tesseract.min.js",
