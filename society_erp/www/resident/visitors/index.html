@@ -130,6 +130,7 @@
                                 {% if log.passcode %}
                                 <span class="passcode-pill">{{ log.passcode }}</span>
                                 <button type="button" class="btn btn-xs btn-light border py-0 px-1 ml-1 btn-copy-passcode" data-code="{{ log.passcode }}" title="Copy passcode" style="font-size:0.75rem;">📋</button>
+                                <button type="button" class="btn btn-xs btn-light border py-0 px-1 ml-1 btn-show-qr" data-code="{{ log.passcode }}" data-name="{{ log.visitor_name|e }}" data-date="{{ log.formatted_expected_date }}" title="Show QR Code" style="font-size:0.75rem;">📱 QR</button>
                                 {% else %}
                                 <span class="text-muted">-</span>
                                 {% endif %}
@@ -225,6 +226,7 @@
                         <span>
                             <span class="passcode-pill">{{ log.passcode }}</span>
                             <button type="button" class="btn btn-xs btn-light border py-0 px-1 ml-1 btn-copy-passcode" data-code="{{ log.passcode }}" title="Copy passcode" style="font-size:0.75rem;">📋</button>
+                            <button type="button" class="btn btn-xs btn-light border py-0 px-1 ml-1 btn-show-qr" data-code="{{ log.passcode }}" data-name="{{ log.visitor_name|e }}" data-date="{{ log.formatted_expected_date }}" title="Show QR Code" style="font-size:0.75rem;">📱 QR</button>
                         </span>
                         {% endif %}
                     </div>
@@ -258,6 +260,25 @@
         </div>
     </div>
     {% endif %}
+</div>
+
+<!-- Modal: Visitor QR Code -->
+<div class="modal fade" id="visitorQrModal" tabindex="-1" role="dialog" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered modal-sm" role="document">
+        <div class="modal-content text-center border-0 shadow-lg">
+            <div class="modal-header bg-light py-2">
+                <h6 class="modal-title font-weight-bold mb-0">📱 Gate Entry QR Pass</h6>
+                <button type="button" class="close btn-close" data-dismiss="modal" data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+            <div class="modal-body p-4">
+                <div class="font-weight-bold text-dark mb-1" id="qr-visitor-name"></div>
+                <div class="small text-muted mb-3" id="qr-visitor-date"></div>
+                <img id="qr-visitor-img" src="" alt="Visitor Gate QR Code" class="img-fluid border rounded p-2 bg-white shadow-sm mb-3" style="width: 200px; height: 200px;">
+                <div class="passcode-pill d-inline-block mb-2" id="qr-visitor-code"></div>
+                <div class="small text-muted">Show this QR code or passcode at the security gate.</div>
+            </div>
+        </div>
+    </div>
 </div>
 
 <!-- Modal: Pre-Approve Visitor -->
@@ -370,6 +391,20 @@ document.addEventListener("DOMContentLoaded", function() {
         });
     });
 
+    document.querySelectorAll(".btn-show-qr").forEach(btn => {
+        btn.addEventListener("click", function() {
+            const code = this.dataset.code;
+            const name = this.dataset.name || "Visitor";
+            const dateStr = this.dataset.date || "";
+            if (!code) return;
+            document.getElementById("qr-visitor-name").textContent = name;
+            document.getElementById("qr-visitor-date").textContent = dateStr ? `Valid: ${dateStr}` : "";
+            document.getElementById("qr-visitor-code").textContent = code;
+            document.getElementById("qr-visitor-img").src = `https://api.qrserver.com/v1/create-qr-code/?size=220x220&data=${encodeURIComponent(code)}`;
+            $("#visitorQrModal").modal("show");
+        });
+    });
+
     document.querySelectorAll(".btn-revoke-pass").forEach(btn => {
         btn.addEventListener("click", function() {
             const visitorId = this.dataset.id;
@@ -416,10 +451,11 @@ document.addEventListener("DOMContentLoaded", function() {
                 submitBtn.disabled = false;
                 submitBtn.innerText = "Generate Gate Pass";
                 if (r.message && r.message.status === "success") {
+                    const qrUrl = `https://api.qrserver.com/v1/create-qr-code/?size=180x180&data=${encodeURIComponent(r.message.passcode)}`;
                     frappe.msgprint({
                         title: "Pass Generated",
                         indicator: "green",
-                        message: `Passcode: <strong class='h4 text-primary'>${r.message.passcode}</strong><br>Share this code with your visitor for security verification.`
+                        message: `<div class='text-center'><img src='${qrUrl}' alt='QR Pass' class='img-fluid border rounded p-1 bg-white mb-2' style='width:160px;height:160px;'><br>Passcode: <strong class='h4 text-primary'>${r.message.passcode}</strong><br><span class='small text-muted'>Share this QR code or passcode with your visitor for security verification.</span></div>`
                     });
                     setTimeout(() => window.location.reload(), 2000);
                 }

@@ -274,6 +274,98 @@ frappe.ready(function () {
         $("#guard-visitor-status-filter").toggleClass("d-none", !isVisitors);
     });
 
+    let qrStream = null;
+    let qrRafId = null;
+    let html5QrInstance = null;
+
+    function stopQrScanner() {
+        if (qrRafId) {
+            cancelAnimationFrame(qrRafId);
+            qrRafId = null;
+        }
+        if (qrStream) {
+            qrStream.getTracks().forEach(t => t.stop());
+            qrStream = null;
+        }
+        if (html5QrInstance) {
+            html5QrInstance.stop().catch(() => {});
+            html5QrInstance = null;
+        }
+        $("#qr-video-preview").addClass("d-none").attr("srcObject", null);
+        $("#qr-reader-fallback").empty();
+    }
+
+    function handleScannedCode(rawCode) {
+        const code = (rawCode || "").trim();
+        if (!code) return;
+        stopQrScanner();
+        $("#modal-qr-scanner").modal("hide");
+        $("#guard-passcode-input").val(code);
+        $("#form-verify-passcode").trigger("submit");
+    }
+
+    $("#modal-qr-scanner").on("hidden.bs.modal", stopQrScanner);
+
+    $("#btn-scan-qr").on("click", async function () {
+        $("#modal-qr-scanner").modal("show");
+        const $status = $("#qr-scanner-status").text("Starting camera…");
+
+        if ("BarcodeDetector" in window && navigator.mediaDevices && navigator.mediaDevices.getUserMedia) {
+            try {
+                const detector = new window.BarcodeDetector({ formats: ["qr_code"] });
+                qrStream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: "environment" } });
+                const video = document.getElementById("qr-video-preview");
+                video.srcObject = qrStream;
+                await video.play();
+                $("#qr-video-preview").removeClass("d-none");
+                $status.text("Point camera at the QR code…");
+
+                const scanFrame = async () => {
+                    if (!qrStream) return;
+                    try {
+                        const codes = await detector.detect(video);
+                        if (codes && codes.length && codes[0].rawValue) {
+                            handleScannedCode(codes[0].rawValue);
+                            return;
+                        }
+                    } catch (e) {}
+                    qrRafId = requestAnimationFrame(scanFrame);
+                };
+                qrRafId = requestAnimationFrame(scanFrame);
+                return;
+            } catch (err) {
+                stopQrScanner();
+            }
+        }
+
+        // Fallback to html5-qrcode library if BarcodeDetector is unavailable
+        const startFallback = () => {
+            if (!window.Html5Qrcode) {
+                $status.text("Camera QR scanner unavailable in this browser. Please enter the passcode manually.");
+                return;
+            }
+            html5QrInstance = new window.Html5Qrcode("qr-reader-fallback");
+            html5QrInstance.start(
+                { facingMode: "environment" },
+                { fps: 10, qrbox: { width: 220, height: 220 } },
+                decodedText => handleScannedCode(decodedText),
+                () => {}
+            ).then(() => {
+                $status.text("Point camera at the QR code…");
+            }).catch(() => {
+                $status.text("Unable to access camera. Check browser camera permissions.");
+            });
+        };
+
+        if (window.Html5Qrcode) {
+            startFallback();
+        } else {
+            $.getScript("https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js")
+                .done(startFallback)
+                .fail(() => $status.text("Could not load QR scanner library. Enter passcode manually."));
+        }
+    });
+
     $("#form-verify-passcode").on("submit", function (e) {
         e.preventDefault();
         const code = $("#guard-passcode-input").val().trim();
