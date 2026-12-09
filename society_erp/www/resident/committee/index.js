@@ -6,11 +6,11 @@ frappe.ready(function () {
     const $loading = $("#committee-loading");
     const $panes = $("#committeeTabPanes");
     const $searchInput = $("#committee-search-input");
-    const $switchPending = $("#switch-pending-only");
+    const $selectStatusFilter = $("#select-status-filter");
     const $selectResolutionFilter = $("#select-resolution-filter");
     const $selectFlatFilter = $("#select-flat-filter");
     const $filterResGroup = $("#filter-resolutions-group");
-    const $filterPendingSwitchGroup = $("#filter-pending-switch-group");
+    const $filterStatusGroup = $("#filter-status-group");
     const $alert = $("#committee-alert");
 
     // Modal elements
@@ -93,8 +93,140 @@ frappe.ready(function () {
         if (module === "tickets") return item.status === "Open" || item.status === "Assigned";
         if (module === "facility_bookings") return item.status === "Pending Approval";
         if (module === "classifieds") return item.approval_status === "Pending Approval";
+        if (module === "facility_staff") return item.approval_status === "Pending";
         if (module === "resolutions") return item.user_status === "Pending" && (item.status === "Circulated" || item.status === "Draft");
         return false;
+    }
+
+    const STATUS_FILTER_OPTIONS = {
+        tenants: [
+            { value: "pending", label: "⏳ Pending Verification" },
+            { value: "verified", label: "✅ Verified" },
+            { value: "rejected", label: "❌ Rejected" },
+            { value: "all", label: "All Tenants" }
+        ],
+        vehicles: [
+            { value: "pending", label: "⏳ Pending" },
+            { value: "awaiting_pickup", label: "📦 Awaiting Pickup" },
+            { value: "sticker_issued", label: "🏷️ Sticker Issued" },
+            { value: "approved", label: "✅ All Approved" },
+            { value: "rejected", label: "❌ Rejected" },
+            { value: "inactive", label: "🚫 Inactive / Returned" },
+            { value: "all", label: "All Vehicles" }
+        ],
+        work_permits: [
+            { value: "pending", label: "⏳ Pending" },
+            { value: "approved", label: "✅ Approved" },
+            { value: "completed", label: "🏁 Completed" },
+            { value: "rejected", label: "❌ Rejected" },
+            { value: "revoked", label: "🚫 Revoked" },
+            { value: "all", label: "All Work Permits" }
+        ],
+        family: [
+            { value: "pending", label: "⏳ Pending" },
+            { value: "verified", label: "✅ Verified" },
+            { value: "rejected", label: "❌ Rejected" },
+            { value: "all", label: "All Family" }
+        ],
+        pets: [
+            { value: "pending", label: "⏳ Pending" },
+            { value: "approved", label: "✅ Approved" },
+            { value: "rejected", label: "❌ Rejected" },
+            { value: "all", label: "All Pets" }
+        ],
+        facility_bookings: [
+            { value: "pending", label: "⏳ Pending" },
+            { value: "confirmed", label: "✅ Confirmed" },
+            { value: "rejected", label: "❌ Rejected / Cancelled" },
+            { value: "all", label: "All Bookings" }
+        ],
+        classifieds: [
+            { value: "pending", label: "⏳ Pending" },
+            { value: "approved", label: "✅ Approved" },
+            { value: "rejected", label: "❌ Rejected" },
+            { value: "all", label: "All Classifieds" }
+        ],
+        tickets: [
+            { value: "pending", label: "⏳ Open / Assigned" },
+            { value: "open", label: "🚨 Open" },
+            { value: "assigned", label: "👷 Assigned" },
+            { value: "resolved", label: "✅ Resolved" },
+            { value: "all", label: "All Tickets" }
+        ],
+        facility_staff: [
+            { value: "pending", label: "⏳ Pending" },
+            { value: "approved", label: "✅ Approved" },
+            { value: "rejected", label: "❌ Rejected" },
+            { value: "all", label: "All Staff" }
+        ],
+        notices: [
+            { value: "active", label: "✅ Active" },
+            { value: "archived", label: "📦 Archived" },
+            { value: "all", label: "All Notices" }
+        ]
+    };
+
+    const selectedStatusByModule = {};
+
+    function getStatusFilterForModule(module) {
+        if (selectedStatusByModule[module]) return selectedStatusByModule[module];
+        const opts = STATUS_FILTER_OPTIONS[module];
+        return opts && opts.length ? opts[0].value : "all";
+    }
+
+    function updateStatusFilterDropdown(module) {
+        if (module === "resolutions") {
+            $filterResGroup.removeClass("d-none");
+            $filterStatusGroup.addClass("d-none");
+            return;
+        }
+        $filterResGroup.addClass("d-none");
+        const opts = STATUS_FILTER_OPTIONS[module];
+        if (!opts) {
+            $filterStatusGroup.addClass("d-none");
+            return;
+        }
+        $filterStatusGroup.removeClass("d-none");
+        const currentVal = getStatusFilterForModule(module);
+        $selectStatusFilter.empty();
+        opts.forEach(o => $selectStatusFilter.append(new Option(o.label, o.value)));
+        $selectStatusFilter.val(currentVal);
+    }
+
+    function matchesStatusFilter(item, module, filterVal) {
+        if (!filterVal || filterVal === "all") return true;
+        if (filterVal === "pending") return isPending(item, module);
+
+        if (module === "tenants") {
+            const st = item.registration_status || "";
+            if (filterVal === "verified") return st === "Verified Physically" || st === "Verified by Bot" || st === "Approved";
+            if (filterVal === "rejected") return st === "Rejected";
+        } else if (module === "vehicles") {
+            const st = item.approval_status || "";
+            if (filterVal === "awaiting_pickup") return st === "Approved" && !item.sticker_handed_over;
+            if (filterVal === "sticker_issued") return st === "Approved" && Boolean(item.sticker_handed_over);
+            if (filterVal === "approved") return st === "Approved";
+            if (filterVal === "rejected") return st === "Rejected";
+            if (filterVal === "inactive") return st === "Inactive" || st === "Sticker Returned";
+        } else if (module === "work_permits") {
+            return (item.status || "").toLowerCase() === filterVal;
+        } else if (module === "family") {
+            const st = item.registration_status || "";
+            if (filterVal === "verified") return st === "Verified" || st === "Approved";
+            if (filterVal === "rejected") return st === "Rejected";
+        } else if (module === "pets" || module === "classifieds" || module === "facility_staff") {
+            return (item.approval_status || "").toLowerCase() === filterVal;
+        } else if (module === "facility_bookings") {
+            const st = item.status || "";
+            if (filterVal === "confirmed") return st === "Confirmed" || st === "Approved";
+            if (filterVal === "rejected") return st === "Rejected" || st === "Cancelled";
+        } else if (module === "tickets") {
+            return (item.status || "").toLowerCase() === filterVal;
+        } else if (module === "notices") {
+            if (filterVal === "active") return Boolean(item.is_active);
+            if (filterVal === "archived") return !item.is_active;
+        }
+        return true;
     }
 
     function updateBadgeCounts(counts) {
@@ -2042,12 +2174,12 @@ frappe.ready(function () {
     // --- Search & Filter Logic ---
     function applyFilterAndRender() {
         const query = $searchInput.val().trim().toLowerCase();
-        const pendingOnly = $switchPending.is(":checked");
         const selectedFlat = ($selectFlatFilter.val() || "").trim().toLowerCase();
 
         function filterList(list, module, searchFields) {
+            const statusFilterVal = getStatusFilterForModule(module);
             return (list || []).filter(item => {
-                if (pendingOnly && !isPending(item, module)) {
+                if (!matchesStatusFilter(item, module, statusFilterVal)) {
                     return false;
                 }
                 if (selectedFlat && getItemFlat(item, module).toString().trim().toLowerCase() !== selectedFlat) {
@@ -2179,19 +2311,14 @@ frappe.ready(function () {
                         // Also ensure the target pane is shown
                         $(`#pane-${paramTab}`).addClass("show active").siblings().removeClass("show active");
                         activeSubTabModule = paramTab;
-                        if (paramTab === "resolutions") {
-                            $filterResGroup.removeClass("d-none");
-                            $filterPendingSwitchGroup.addClass("d-none");
-                        } else {
-                            $filterResGroup.addClass("d-none");
-                            $filterPendingSwitchGroup.removeClass("d-none");
-                        }
+                        updateStatusFilterDropdown(paramTab);
                     } else {
                         // Activate first sub-tab of the active category
                         const $firstTabInCat = $(`#tabs-${targetCat} .nav-link:visible`).first();
                         if ($firstTabInCat.length) {
                             $firstTabInCat.tab("show");
                             activeSubTabModule = $firstTabInCat.data("module") || null;
+                            updateStatusFilterDropdown(activeSubTabModule);
                             const targetPaneId = $firstTabInCat.attr("href");
                             if (targetPaneId) {
                                 $(targetPaneId).addClass("show active").siblings().removeClass("show active");
@@ -2221,7 +2348,13 @@ frappe.ready(function () {
         searchTimer = setTimeout(applyFilterAndRender, 200);
     });
 
-    $switchPending.on("change", applyFilterAndRender);
+    $selectStatusFilter.on("change", function () {
+        const mod = activeSubTabModule || $("a[data-toggle='pill'][data-module].active").data("module");
+        if (mod) {
+            selectedStatusByModule[mod] = $(this).val();
+        }
+        applyFilterAndRender();
+    });
     $selectFlatFilter.on("change", applyFilterAndRender);
     $selectResolutionFilter.on("change", applyFilterAndRender);
     $("#btn-refresh-data").on("click", loadCommitteeData);
@@ -2245,12 +2378,8 @@ frappe.ready(function () {
     // Dynamic Filter switcher when switching tabs
     $('a[data-toggle="pill"]').on("shown.bs.tab", function (e) {
         const targetTab = $(e.target).data("module");
-        if (targetTab === "resolutions") {
-            $filterResGroup.removeClass("d-none");
-            $filterPendingSwitchGroup.addClass("d-none");
-        } else {
-            $filterResGroup.addClass("d-none");
-            $filterPendingSwitchGroup.removeClass("d-none");
+        if (targetTab) {
+            updateStatusFilterDropdown(targetTab);
         }
     });
 
