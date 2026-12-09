@@ -116,7 +116,7 @@ app_include_js = [
 web_include_js = [
     "/assets/society_erp/js/lib/tesseract.min.js",
     "/assets/society_erp/js/login_redirect.js",
-    "/assets/society_erp/js/push_registration.js",
+    "/assets/society_erp/js/push_registration.js?v=2",
 ]
 web_include_css = [
     "/assets/society_erp/css/society_erp.css",
