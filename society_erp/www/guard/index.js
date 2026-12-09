@@ -173,8 +173,11 @@ frappe.ready(function () {
         let cardsHtml = `<div class="d-md-none">`;
 
         list.forEach(v => {
+            const callLabel = v.resident_contact_type === "Intercom"
+                ? `📞 Intercom (${escapeHtml(v.resident_phone)})`
+                : "📞 Call";
             const callBtn = v.resident_phone
-                ? `<a href="tel:${escapeHtml(v.resident_phone)}" class="btn btn-sm btn-outline-primary font-weight-bold ml-1" title="Call ${escapeHtml(v.resident_contact_name || v.resident)} (${escapeHtml(v.resident_phone)})">📞 Call</a>`
+                ? `<a href="tel:${escapeHtml(v.resident_phone)}" class="btn btn-sm btn-outline-primary font-weight-bold ml-1" title="Call ${escapeHtml(v.resident_contact_name || v.resident)}">${callLabel}</a>`
                 : "";
             const actionBtn = v.status === "Approved"
                 ? `<button type="button" class="btn btn-sm btn-success font-weight-bold btn-gate-status" data-id="${v.name}" data-action="Entered">✅ Check-In</button>`

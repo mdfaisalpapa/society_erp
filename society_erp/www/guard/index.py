@@ -80,20 +80,32 @@ def get_guard_dashboard_data():
     flats = {v.resident for v in visitors if v.resident}
     flat_contacts = {}
     if flats:
+        if frappe.get_meta("Customer").has_field("custom_intercom_number"):
+            for c in frappe.get_all(
+                "Customer",
+                filters={"name": ["in", list(flats)]},
+                fields=["name", "custom_intercom_number"],
+            ):
+                if c.name and c.custom_intercom_number:
+                    flat_contacts[c.name] = {
+                        "name": f"Flat {c.name} Intercom",
+                        "phone": str(c.custom_intercom_number).strip(),
+                        "type": "Intercom",
+                    }
         for t in frappe.get_all(
             "Tenants",
             filters={"flat": ["in", list(flats)], "active": 1},
             fields=["flat", "tenant_name", "mobile_no"],
         ):
             if t.flat and t.mobile_no and t.flat not in flat_contacts:
-                flat_contacts[t.flat] = {"name": t.tenant_name, "phone": t.mobile_no}
+                flat_contacts[t.flat] = {"name": t.tenant_name, "phone": t.mobile_no, "type": "Phone"}
         for o in frappe.get_all(
             "Owners",
             filters={"flat": ["in", list(flats)], "active": 1},
             fields=["flat", "owner_name", "mobile_no"],
         ):
             if o.flat and o.mobile_no and o.flat not in flat_contacts:
-                flat_contacts[o.flat] = {"name": o.owner_name, "phone": o.mobile_no}
+                flat_contacts[o.flat] = {"name": o.owner_name, "phone": o.mobile_no, "type": "Phone"}
 
     for v in visitors:
         v["formatted_date"] = format_date(v.expected_date, "dd-MM-yyyy") if v.expected_date else "-"
@@ -102,6 +114,7 @@ def get_guard_dashboard_data():
         contact = flat_contacts.get(v.resident) or {}
         v["resident_phone"] = contact.get("phone") or ""
         v["resident_contact_name"] = contact.get("name") or ""
+        v["resident_contact_type"] = contact.get("type") or ""
 
     permits = frappe.get_all(
         "Work Permit",
