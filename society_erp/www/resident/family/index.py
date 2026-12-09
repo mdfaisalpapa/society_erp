@@ -23,6 +23,7 @@ def get_context(context):
     context.relationship_options = _relationship_options()
     proof_field = frappe.get_meta("Family Members").get_field("id_proof_type")
     context.id_proof_options = [x.strip() for x in (proof_field.options or "").splitlines() if x.strip()] if proof_field else []
-    context.active_members = frappe.get_all("Family Members", filters={"parent_flat": resident["flat"], "status": "Active"}, fields=["name", "member_name", "relationship", "mobile_no", "id_proof_type", "id_proof_document", "registration_status"], order_by="member_name asc")
-    context.inactive_members = frappe.get_all("Family Members", filters={"parent_flat": resident["flat"], "status": "Inactive"}, fields=["name", "member_name", "relationship", "mobile_no", "id_proof_type", "id_proof_document", "registration_status"], order_by="member_name asc")
+    member_fields = ["name", "member_name", "relationship", "mobile_no", "id_proof_type", "id_proof_document", "registration_status", "remarks"]
+    context.active_members = frappe.get_all("Family Members", filters={"parent_flat": resident["flat"], "status": "Active"}, fields=member_fields, order_by="member_name asc")
+    context.inactive_members = frappe.get_all("Family Members", filters={"parent_flat": resident["flat"], "status": "Inactive"}, fields=member_fields, order_by="member_name asc")
     return context

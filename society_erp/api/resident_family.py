@@ -42,17 +42,20 @@ def _current_resident():
     email = (user or "").strip().lower()
     tenants = frappe.get_all(
         "Tenants", filters={"active": 1},
-        fields=["name", "flat", "tenant_name", "email"], order_by="flat asc"
+        fields=["name", "flat", "tenant_name", "email", "linked_user"], order_by="flat asc"
     )
-    tenant = next((r for r in tenants if r.email and r.email.strip().lower() == email), None)
+    tenant = next((r for r in tenants if
+                   (r.linked_user and r.linked_user.strip().lower() == email) or
+                   (r.email and r.email.strip().lower() == email)), None)
     if tenant and tenant.flat:
         return {"flat": tenant.flat, "type": "Tenant", "name": tenant.tenant_name}
 
     owners = frappe.get_all(
         "Owners", filters={"active": 1},
-        fields=["name", "flat", "owner_name", "email"], order_by="flat asc"
+        fields=["name", "flat", "owner_name", "email", "linked_user"], order_by="flat asc"
     )
     owner = next((r for r in owners if
+                  (r.linked_user and r.linked_user.strip().lower() == email) or
                   (r.email and r.email.strip().lower() == email) or r.name == user), None)
     if owner and owner.flat:
         return {"flat": owner.flat, "type": "Owner", "name": owner.owner_name}
@@ -102,7 +105,7 @@ def _reset_verification(doc):
 
 def _member_fields():
     wanted = ["name", "parent_flat", "member_name", "relationship", "mobile_no", "status",
-              "registration_status", "id_proof_type", "id_proof_document", "verified_by", "verification_date"]
+              "registration_status", "id_proof_type", "id_proof_document", "remarks", "verified_by", "verification_date"]
     return [field for field in wanted if _has_field(field)]
 
 
@@ -202,6 +205,13 @@ def reactivate_family_member(member_id):
 def delete_family_member(member_id):
     resident = _current_resident()
     doc = _get_member_for_flat(member_id, resident["flat"])
+    linked_vehicle = frappe.db.get_value(
+        "Resident Vehicle",
+        {"family_member_reference": member_id, "approval_status": ["in", ["Pending", "Approved"]]},
+        "registration_number",
+    )
+    if linked_vehicle:
+        frappe.throw(_("Cannot delete: Vehicle {0} is linked to this family member. Disable or update the vehicle first.").format(linked_vehicle))
     # Remove the attached proof file too, if present, after verifying the member's flat.
     file_url = doc.get("id_proof_document") if _has_field("id_proof_document") else None
     doc.delete(ignore_permissions=True)
@@ -234,6 +244,8 @@ def upload_id_proof(member_id):
     if not _has_field("id_proof_document"):
         frappe.throw(_("The ID Proof Document field is missing from Family Members."))
 
+    old_file_url = doc.get("id_proof_document") if _has_field("id_proof_document") else None
+
     # save_file validates access to the linked DocType. We temporarily use the
     # Administrator identity only for this already-authorized, flat-checked upload.
     # Always restore the session user, even if file insertion fails.
@@ -248,6 +260,15 @@ def upload_id_proof(member_id):
     doc.id_proof_document = file_doc.file_url
     _reset_verification(doc)
     doc.save(ignore_permissions=True)
+
+    if old_file_url and old_file_url != file_doc.file_url:
+        old_file_name = frappe.db.get_value(
+            "File",
+            {"file_url": old_file_url, "attached_to_doctype": DOCTYPE, "attached_to_name": member_id},
+            "name",
+        )
+        if old_file_name:
+            frappe.delete_doc("File", old_file_name, ignore_permissions=True, force=True)
     return {"file_url": file_doc.file_url, "message": _("ID proof uploaded privately. Verification is pending.")}
 
 

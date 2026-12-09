@@ -707,7 +707,7 @@ frappe.ready(function () {
                         </div>
                     </td>
                     <td>${docLink}</td>
-                    <td>${getStatusBadge(f.registration_status)}</td>
+                    <td>${getStatusBadge(f.registration_status)}${f.remarks ? `<div class="small text-danger mt-1" style="font-size:11px;">${escapeHtml(f.remarks)}</div>` : ''}</td>
                     <td class="text-right">
                         ${isPend ? `
                             <button type="button" class="btn btn-sm btn-success py-1 px-2 btn-action" data-doctype="Family Members" data-docname="${f.name}" data-action="Verified" data-title="Approve Family Member">
@@ -739,6 +739,7 @@ frappe.ready(function () {
                             ` : ''}
                         </div>
                         <div class="mt-1">Document: ${docLink}</div>
+                        ${f.remarks ? `<div class="small text-danger mt-1"><strong>Remarks:</strong> ${escapeHtml(f.remarks)}</div>` : ''}
                     </div>
                     ${isPend ? `
                         <div class="d-flex pt-2 border-top">
@@ -2255,19 +2256,24 @@ frappe.ready(function () {
         }
     });
 
-    function loadCommitteeData() {
+    function loadCommitteeData(moduleType) {
+        const targetModule = moduleType || "all";
         $loading.removeClass("d-none");
         $panes.addClass("d-none");
 
         frappe.call({
             method: "society_erp.www.resident.committee.index.get_committee_data",
-            args: { module_type: "all" },
+            args: { module_type: targetModule },
             callback: function (r) {
                 $loading.addClass("d-none");
                 $panes.removeClass("d-none");
 
                 if (r && r.message) {
-                    committeeData = r.message;
+                    if (targetModule === "all") {
+                        committeeData = r.message;
+                    } else {
+                        Object.assign(committeeData, r.message);
+                    }
                     if (committeeData.counts) {
                         updateBadgeCounts(committeeData.counts);
                     }
@@ -2360,7 +2366,9 @@ frappe.ready(function () {
     });
     $selectFlatFilter.on("change", applyFilterAndRender);
     $selectResolutionFilter.on("change", applyFilterAndRender);
-    $("#btn-refresh-data").on("click", loadCommitteeData);
+    $("#btn-refresh-data").on("click", function () {
+        loadCommitteeData("all");
+    });
 
     // Category pill click handler to auto-activate first visible sub-tab
     $('#committeeCategoryTabs a[data-toggle="pill"]').on("shown.bs.tab", function (e) {
@@ -2531,7 +2539,7 @@ frappe.ready(function () {
                 $actionModal.modal("hide");
                 if (r && r.message && r.message.status === "success") {
                     showAlert(r.message.message || "Record updated successfully.", "success");
-                    loadCommitteeData();
+                    loadCommitteeData(activeSubTabModule || "all");
                 }
             },
             error: function (err) {

@@ -18,7 +18,8 @@
   "verification_date",
   "telegram_chat_id",
   "telegram_user_id",
-  "status"
+  "status",
+  "remarks"
  ],
  "fields": [
   {
@@ -86,6 +87,11 @@
    "fieldname": "verification_date",
    "fieldtype": "Date",
    "label": "Verification Date"
+  },
+  {
+   "fieldname": "remarks",
+   "fieldtype": "Small Text",
+   "label": "Remarks"
   }
  ],
  "grid_page_length": 50,

@@ -88,7 +88,7 @@ def get_context(context):
     # Fetch count summaries
     context.counts = {
         "tenants_pending": frappe.db.count(
-            "Tenants", {"registration_status": "Pending"}
+            "Tenants", {"registration_status": ["in", ["Pending", "Unverified"]]}
         ),
         "vehicles_pending": frappe.db.count(
             "Resident Vehicle", {"approval_status": "Pending"}
@@ -103,7 +103,7 @@ def get_context(context):
             "Family Members", {"registration_status": "Pending"}
         ),
         "tickets_open": frappe.db.count(
-            "Maintenance Ticket", {"status": "Open"}
+            "Maintenance Ticket", {"status": ["in", ["Open", "Assigned"]]}
         ),
         "notices_active": frappe.db.count(
             "Society Notice", {"is_active": 1}
@@ -380,6 +380,7 @@ def get_committee_data(module_type="all"):
                 "registration_status",
                 "id_proof_type",
                 "id_proof_document",
+                "remarks",
                 "verified_by",
                 "verification_date",
                 "creation",
@@ -635,12 +636,12 @@ def get_committee_data(module_type="all"):
     )
 
     data["counts"] = {
-        "tenants_pending": frappe.db.count("Tenants", {"registration_status": "Pending"}),
+        "tenants_pending": frappe.db.count("Tenants", {"registration_status": ["in", ["Pending", "Unverified"]]}),
         "vehicles_pending": frappe.db.count("Resident Vehicle", {"approval_status": "Pending"}),
         "permits_pending": frappe.db.count("Work Permit", {"status": "Pending"}),
         "pets_pending": frappe.db.count("Resident Pets", {"approval_status": "Pending"}),
         "family_pending": frappe.db.count("Family Members", {"registration_status": "Pending"}),
-        "tickets_open": frappe.db.count("Maintenance Ticket", {"status": "Open"}),
+        "tickets_open": frappe.db.count("Maintenance Ticket", {"status": ["in", ["Open", "Assigned"]]}),
         "notices_active": frappe.db.count("Society Notice", {"is_active": 1}),
         "facility_bookings_pending": frappe.db.count("Facility Booking", {"status": "Pending Approval"}),
         "classifieds_pending": frappe.db.count("Resident Classified", {"approval_status": "Pending Approval"}),
@@ -823,6 +824,8 @@ def update_item_status(doctype, docname, action, remarks=None, payment_reference
             doc.status = "Inactive"
             doc.verified_by = user
             doc.verification_date = today()
+        if remarks:
+            doc.remarks = f"{doc.remarks or ''}\n[{today()}] {comm_name}: {remarks}".strip()
 
     elif doctype == "Maintenance Ticket":
         if action in ("Open", "Assigned", "Resolved"):
