@@ -1,9 +1,7 @@
 (function () {
     function injectResidentPortalLink() {
-        if (document.getElementById("kvc3-desk-resident-link")) return;
-
-        const nav = document.querySelector("header.navbar .navbar-nav");
-        if (nav) {
+        const nav = document.querySelector("header.navbar .navbar-nav") || document.querySelector(".navbar .navbar-nav");
+        if (nav && !document.getElementById("kvc3-desk-resident-link")) {
             const li = document.createElement("li");
             li.className = "nav-item d-flex align-items-center mr-2";
             li.id = "kvc3-desk-resident-link";
@@ -20,15 +18,19 @@
             item.textContent = "🏠 Resident Portal";
             userMenu.insertBefore(item, userMenu.firstChild);
         }
+
+        return Boolean(document.getElementById("kvc3-desk-resident-link"));
     }
 
-    if (document.readyState === "loading") {
-        document.addEventListener("DOMContentLoaded", () => setTimeout(injectResidentPortalLink, 300));
-    } else {
-        setTimeout(injectResidentPortalLink, 300);
-    }
+    let attempts = 0;
+    const timer = setInterval(() => {
+        attempts += 1;
+        if (injectResidentPortalLink() || attempts >= 20) {
+            clearInterval(timer);
+        }
+    }, 300);
 
-    if (window.frappe && frappe.router && frappe.router.on) {
-        frappe.router.on("change", () => setTimeout(injectResidentPortalLink, 200));
+    if (window.jQuery) {
+        jQuery(document).on("toolbar_setup", injectResidentPortalLink);
     }
 })();
