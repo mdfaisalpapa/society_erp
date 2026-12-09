@@ -129,6 +129,7 @@
                             <td>
                                 {% if log.passcode %}
                                 <span class="passcode-pill">{{ log.passcode }}</span>
+                                <button type="button" class="btn btn-xs btn-light border py-0 px-1 ml-1 btn-copy-passcode" data-code="{{ log.passcode }}" title="Copy passcode" style="font-size:0.75rem;">📋</button>
                                 {% else %}
                                 <span class="text-muted">-</span>
                                 {% endif %}
@@ -146,6 +147,9 @@
                             <td>
                                 {% if log.status == 'Approved' %}
                                     <span class="visitor-badge badge-approved">Approved</span>
+                                    <div class="mt-1">
+                                        <button type="button" class="btn btn-xs btn-outline-danger py-0 px-2 btn-revoke-pass" data-id="{{ log.name }}" style="font-size:0.72rem;">🚫 Revoke</button>
+                                    </div>
                                 {% elif log.status == 'Entered' %}
                                     <span class="visitor-badge badge-entered">Entered</span>
                                 {% elif log.status == 'Exited' %}
@@ -193,6 +197,9 @@
                         <div>
                             {% if log.status == 'Approved' %}
                                 <span class="visitor-badge badge-approved">Approved</span>
+                                <div class="mt-1 text-right">
+                                    <button type="button" class="btn btn-xs btn-outline-danger py-0 px-2 btn-revoke-pass" data-id="{{ log.name }}" style="font-size:0.72rem;">🚫 Revoke</button>
+                                </div>
                             {% elif log.status == 'Entered' %}
                                 <span class="visitor-badge badge-entered">Entered</span>
                             {% elif log.status == 'Exited' %}
@@ -215,7 +222,10 @@
                     <div class="d-flex justify-content-between align-items-center mb-2">
                         <span class="badge badge-light border text-dark">{{ log.entry_type }} - {{ log.purpose or 'Guest' }}</span>
                         {% if log.passcode %}
-                        <span class="passcode-pill">{{ log.passcode }}</span>
+                        <span>
+                            <span class="passcode-pill">{{ log.passcode }}</span>
+                            <button type="button" class="btn btn-xs btn-light border py-0 px-1 ml-1 btn-copy-passcode" data-code="{{ log.passcode }}" title="Copy passcode" style="font-size:0.75rem;">📋</button>
+                        </span>
                         {% endif %}
                     </div>
                     <div class="small text-muted mb-1">
@@ -267,17 +277,16 @@
 
                     <div class="row">
                         <div class="col-md-6 form-group mb-3">
-                            <label class="form-label font-weight-bold">Entry Type *</label>
-                            <select name="entry_type" class="form-control form-select" required>
-                                <option value="Pre-Approved" selected>Pre-Approved</option>
-                                <option value="Walk-in">Walk-in</option>
+                            <label class="form-label font-weight-bold">Visitor Category *</label>
+                            <select name="entry_type" id="visitorEntryType" class="form-control form-select" required>
+                                <option value="Pre-Approved" selected>Guest / Personal</option>
                                 <option value="Delivery">Delivery</option>
                                 <option value="Service Staff">Service Staff</option>
                             </select>
                         </div>
                         <div class="col-md-6 form-group mb-3">
                             <label class="form-label font-weight-bold">Purpose *</label>
-                            <select name="purpose" class="form-control form-select" required>
+                            <select name="purpose" id="visitorPurpose" class="form-control form-select" required>
                                 <option value="Guest" selected>Guest</option>
                                 <option value="Relative">Relative</option>
                                 <option value="Delivery">Delivery</option>
@@ -293,11 +302,11 @@
                     <div class="row">
                         <div class="col-md-6 form-group mb-3">
                             <label class="form-label font-weight-bold">Expected Date *</label>
-                            <input type="date" name="expected_date" class="form-control" value="{{ today_date }}" required>
+                            <input type="date" name="expected_date" id="visitorExpectedDate" class="form-control" value="{{ today_date }}" min="{{ today_date }}" required>
                         </div>
                         <div class="col-md-6 form-group mb-3">
                             <label class="form-label font-weight-bold">Valid Until</label>
-                            <input type="date" name="expected_end_date" class="form-control" value="{{ today_date }}">
+                            <input type="date" name="expected_end_date" id="visitorValidUntil" class="form-control" value="{{ today_date }}" min="{{ today_date }}">
                         </div>
                     </div>
 
@@ -322,6 +331,66 @@
 <script>
 document.addEventListener("DOMContentLoaded", function() {
     const form = document.getElementById("visitorPassForm");
+    const entryTypeEl = document.getElementById("visitorEntryType");
+    const purposeEl = document.getElementById("visitorPurpose");
+    const expectedDateEl = document.getElementById("visitorExpectedDate");
+    const validUntilEl = document.getElementById("visitorValidUntil");
+
+    if (entryTypeEl && purposeEl) {
+        const defaultPurposeMap = {
+            "Pre-Approved": "Guest",
+            "Delivery": "Delivery",
+            "Service Staff": "Service"
+        };
+        entryTypeEl.addEventListener("change", function() {
+            if (defaultPurposeMap[this.value]) {
+                purposeEl.value = defaultPurposeMap[this.value];
+            }
+        });
+    }
+
+    if (expectedDateEl && validUntilEl) {
+        expectedDateEl.addEventListener("change", function() {
+            validUntilEl.min = this.value || "{{ today_date }}";
+            if (validUntilEl.value && validUntilEl.value < this.value) {
+                validUntilEl.value = this.value;
+            }
+        });
+    }
+
+    document.querySelectorAll(".btn-copy-passcode").forEach(btn => {
+        btn.addEventListener("click", function() {
+            const code = this.dataset.code;
+            if (!code) return;
+            if (navigator.clipboard && navigator.clipboard.writeText) {
+                navigator.clipboard.writeText(code).then(() => {
+                    frappe.show_alert({ message: `Copied passcode: ${code}`, indicator: "green" }, 2);
+                });
+            }
+        });
+    });
+
+    document.querySelectorAll(".btn-revoke-pass").forEach(btn => {
+        btn.addEventListener("click", function() {
+            const visitorId = this.dataset.id;
+            frappe.confirm("Revoke this visitor pass?", () => {
+                btn.disabled = true;
+                frappe.call({
+                    method: "society_erp.www.resident.visitors.index.cancel_visitor_pass",
+                    args: { visitor_log_id: visitorId },
+                    callback: function(r) {
+                        btn.disabled = false;
+                        if (r.message && r.message.status === "success") {
+                            frappe.show_alert({ message: r.message.message, indicator: "orange" }, 3);
+                            setTimeout(() => window.location.reload(), 1200);
+                        }
+                    },
+                    error: function() { btn.disabled = false; }
+                });
+            });
+        });
+    });
+
     if (!form) return;
 
     form.addEventListener("submit", function(e) {

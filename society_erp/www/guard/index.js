@@ -303,6 +303,17 @@ frappe.ready(function () {
         });
     });
 
+    $("#walkin-entry-type").on("change", function () {
+        const purposeMap = {
+            "Walk-in": "Guest",
+            "Delivery": "Delivery",
+            "Service Staff": "Service"
+        };
+        if (purposeMap[$(this).val()]) {
+            $("#walkin-purpose").val(purposeMap[$(this).val()]);
+        }
+    });
+
     $("#form-walkin-visitor").on("submit", function (e) {
         e.preventDefault();
         const $btn = $("#btn-submit-walkin").prop("disabled", true).text("Logging…");
