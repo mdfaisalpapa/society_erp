@@ -17,7 +17,7 @@ def get_context(context):
     # Always provide options even if session user has no flat
     meta = frappe.get_meta("Facility Booking")
     facility_field = meta.get_field("facility")
-    facilities = ["Community Hall - Main", "Community Hall - Mini", "Clubhouse Hall", "Party Lawn / Terrace"]
+    facilities = ["2nd Floor Community Hall", "3rd Floor Community Hall", "4th Floor Mini Hall"]
     if facility_field and facility_field.options:
         opts = [opt.strip() for opt in facility_field.options.split("\n") if opt.strip()]
         if opts:

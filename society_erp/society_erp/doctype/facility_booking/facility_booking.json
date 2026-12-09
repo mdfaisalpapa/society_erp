@@ -32,11 +32,11 @@
    "search_index": 1
   },
   {
-   "default": "Community Hall - Main",
+   "default": "2nd Floor Community Hall",
    "fieldname": "facility",
    "fieldtype": "Select",
    "label": "Facility",
-   "options": "Community Hall - Main\nCommunity Hall - Mini\nClubhouse Hall\nParty Lawn / Terrace"
+   "options": "2nd Floor Community Hall\n3rd Floor Community Hall\n4th Floor Mini Hall"
   },
   {
    "default": "Full Day (9:00 AM - 10:00 PM)",
