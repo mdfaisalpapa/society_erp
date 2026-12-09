@@ -256,11 +256,21 @@
     }
 })();
 
-if (window.Kvc3Android && typeof window.Kvc3Android.syncFcmToken === "function") {
-    window.Kvc3Android.syncFcmToken();
-}
-setTimeout(function () {
-    if (window.Kvc3Android && typeof window.Kvc3Android.syncFcmToken === "function") {
+function syncNativeAndroidFcm() {
+    if (!window.Kvc3Android) return;
+    if (typeof window.Kvc3Android.getFcmToken === "function" && window.frappe && frappe.session && frappe.session.user && frappe.session.user !== "Guest") {
+        const tok = window.Kvc3Android.getFcmToken();
+        if (tok) {
+            frappe.call({
+                method: "society_erp.api.fcm_gate_call.register_fcm_token",
+                args: { fcm_token: tok, platform: "Android" }
+            });
+            return;
+        }
+    }
+    if (typeof window.Kvc3Android.syncFcmToken === "function") {
         window.Kvc3Android.syncFcmToken();
     }
-}, 800);
+}
+syncNativeAndroidFcm();
+setTimeout(syncNativeAndroidFcm, 800);
