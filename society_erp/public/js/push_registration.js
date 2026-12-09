@@ -259,3 +259,8 @@
 if (window.Kvc3Android && typeof window.Kvc3Android.syncFcmToken === "function") {
     window.Kvc3Android.syncFcmToken();
 }
+setTimeout(function () {
+    if (window.Kvc3Android && typeof window.Kvc3Android.syncFcmToken === "function") {
+        window.Kvc3Android.syncFcmToken();
+    }
+}, 800);
