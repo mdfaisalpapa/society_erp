@@ -192,6 +192,11 @@ frappe.ready(function () {
             ${c.final_pdf_sha256 ? `<span class="badge badge-light border byelaw-sha-pill px-2 py-1">SHA-256: ${esc(c.final_pdf_sha256)}</span>` : ""}
             ${c.final_adoption_poll ? `<a href="/vote?poll=${encodeURIComponent(c.final_adoption_poll)}" class="btn btn-sm btn-primary">Final Adoption Poll</a>` : ""}
           </div>
+          <div class="mt-2 small text-muted">
+            <strong>Change Legend:</strong>
+            <span class="ml-2" style="color: #0d6efd;">Blue text = Modified / Accepted after consultation</span>
+            <span class="ml-2" style="color: #0d6efd; text-decoration: line-through;">Blue strikethrough = Deleted after consultation</span>
+          </div>
         </div>
       </div>`;
 
@@ -215,6 +220,8 @@ frappe.ready(function () {
         </div>
       </div>`;
 
+    const dispBadgeClass = { "Accepted": "badge-success", "Partially Accepted": "badge-info", "Rejected": "badge-danger", "Noted": "badge-warning", "Pending": "badge-secondary" };
+    const dispLabel = { "Rejected": "Not Adopted" };
     const clausesHtml = filteredClauses.length ? filteredClauses.map(cl => {
       const commentsHtml = (cl.comments || []).map(cm => `
         <div class="byelaw-comment mb-2">
@@ -222,7 +229,7 @@ frappe.ready(function () {
             <div>
               <span class="badge badge-info mr-1">${esc(cm.comment_type)}</span>
               ${cm.flat_unit ? `<span class="badge badge-light border mr-1">${esc(cm.flat_unit)}</span>` : ""}
-              <span class="badge badge-secondary">${esc(cm.disposition_status || "Pending")}</span>
+              <span class="badge ${dispBadgeClass[cm.disposition_status || "Pending"] || "badge-secondary"}">${esc(dispLabel[cm.disposition_status] || cm.disposition_status || "Pending")}</span>
             </div>
             <button class="btn btn-xs ${cm.endorsed_by_me ? "btn-primary" : "btn-outline-primary"} endorse-btn" data-comment="${esc(cm.name)}" ${!isOpen ? "disabled" : ""}>
               +1 Support (${cm.endorsement_count || 0})
@@ -273,8 +280,12 @@ frappe.ready(function () {
             ${cl.rationale ? `<div class="alert alert-info py-2 px-3 small mb-2"><strong>Rationale for Proposed Changes:</strong> ${esc(cl.rationale)}</div>` : ""}
             ${(() => {
               const showModel = Boolean(cl.model_text);
+              const isDeleted = cl.disposition_outcome === "Deleted";
+              const isModified = ["Accepted", "Partially Accepted", "Modified", "Added"].includes(cl.disposition_outcome);
               const colCount = (showModel ? 1 : 0) + 1 + (cl.final_text ? 1 : 0);
               const colClass = colCount === 3 ? "col-lg-4" : (colCount === 2 ? "col-md-6" : "col-12");
+              const draftStyle = isDeleted ? 'style="color: #0d6efd; text-decoration: line-through; background-color: #f0f6ff !important; border-color: #0d6efd !important;"' : "";
+              const finalStyle = isModified ? 'style="border-color: #0d6efd !important;"' : "";
               return `
             <div class="row byelaw-compare-row">
               ${showModel ? `
@@ -283,13 +294,13 @@ frappe.ready(function () {
                 <div class="small p-2 bg-light border rounded">${cl.model_text}</div>
               </div>` : ""}
               <div class="${colClass} mb-2">
-                <div class="small text-muted font-weight-bold mb-1">Draft Text</div>
-                <div class="small p-2 bg-white border rounded">${cl.draft_text || "<span class=text-muted>—</span>"}</div>
+                <div class="small ${isDeleted ? "text-primary" : "text-muted"} font-weight-bold mb-1">Draft Text ${isDeleted ? "(Deleted)" : ""}</div>
+                <div class="small p-2 bg-white border rounded" ${draftStyle}>${cl.draft_text || "<span class=text-muted>—</span>"}</div>
               </div>
               ${cl.final_text ? `
               <div class="${colClass} mb-2">
-                <div class="small text-success font-weight-bold mb-1">Final Text</div>
-                <div class="small p-2 bg-white border border-success rounded">${cl.final_text}</div>
+                <div class="small ${isModified ? "text-primary" : "text-success"} font-weight-bold mb-1">Final Text ${isModified ? "(Modified)" : ""}</div>
+                <div class="small p-2 bg-white border ${isModified ? "" : "border-success"} rounded" ${finalStyle}>${cl.final_text}</div>
               </div>` : ""}
             </div>`;
             })()}
