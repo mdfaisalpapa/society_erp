@@ -12,7 +12,7 @@ from frappe import _
 from frappe.utils import get_datetime, getdate, now_datetime
 
 # Poll types that use unit weight (1.000 per allocation) instead of UDS
-_UNIT_WEIGHT_POLL_TYPES = ("Committee Voting", "Resident Poll")
+_UNIT_WEIGHT_POLL_TYPES = ("Committee Voting", "Resident Poll", "bye-law-adoption", "Bye-Law Adoption")
 
 
 def _parse_accounts(accounts_val: Any) -> list[str]:

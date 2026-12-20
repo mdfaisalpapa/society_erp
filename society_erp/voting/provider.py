@@ -270,7 +270,10 @@ class SocietyERPProvider:
         rule_config: dict[str, Any],
     ) -> EligibilityDecision:
         # Sourced exclusively from approved electorate publication
-        weight = candidate["attributes"].get("voting_weight", "1.000")
+        if rule_key == "one_vote_per_flat":
+            weight = "1.000"
+        else:
+            weight = candidate["attributes"].get("voting_weight", "1.000")
         return {
             "eligible": True,
             "reason_code": "None",
