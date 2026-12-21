@@ -333,14 +333,6 @@ class SocietyERPProvider:
                     "required": False,
                     "format_key": "text",
                 },
-                {
-                    "key": "uds",
-                    "label": "UDS",
-                    "value": uds,
-                    "display_order": 4,
-                    "required": False,
-                    "format_key": "text",
-                },
             ],
         }
 
