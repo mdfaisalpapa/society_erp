@@ -67,70 +67,80 @@ def create_work_permit_invoice_and_deposit(permit_doc):
     abbr = details["abbr"]
     cost_center = details["cost_center"]
 
-    # 1. Sales Invoice for retained portion (₹1,000)
-    item_code = "Work Permit Debris & Admin Charge"
-    if not frappe.db.exists("Item", item_code):
-        item_doc = frappe.new_doc("Item")
-        item_doc.item_code = item_code
-        item_doc.item_name = "Work Permit Debris & Admin Charge"
-        item_doc.item_group = "Services"
-        item_doc.is_stock_item = 0
-        item_doc.is_sales_item = 1
-        item_doc.gst_hsn_code = "999598"
-        item_doc.insert(ignore_permissions=True)
+    original_user = frappe.session.user
+    try:
+        if original_user != "Administrator":
+            frappe.set_user("Administrator")
 
-    si = frappe.new_doc("Sales Invoice")
-    si.customer = flat_no
-    si.company = company
-    si.posting_date = pay_date
-    si.due_date = pay_date
-    si.remarks = f"Work Permit Debris & Admin Retained Fee for Permit #{permit_doc.name} (Flat: {flat_no}) - UPI Ref: {utr}"
+        # 1. Sales Invoice for retained portion (₹1,000)
+        item_code = "Work Permit Debris & Admin Charge"
+        if not frappe.db.exists("Item", item_code):
+            item_doc = frappe.new_doc("Item")
+            item_doc.item_code = item_code
+            item_doc.item_name = "Work Permit Debris & Admin Charge"
+            item_doc.item_group = "Services"
+            item_doc.is_stock_item = 0
+            item_doc.is_sales_item = 1
+            item_doc.gst_hsn_code = "999598"
+            item_doc.insert(ignore_permissions=True)
 
-    si.append("items", {
-        "item_code": item_code,
-        "qty": 1,
-        "rate": retained_fee,
-        "cost_center": cost_center,
-        "description": f"Work Permit Debris & Admin Fee ({permit_doc.work_type} - Contractor: {permit_doc.contractor_name})"
-    })
+        si = frappe.new_doc("Sales Invoice")
+        si.flags.ignore_permissions = True
+        si.customer = flat_no
+        si.company = company
+        si.posting_date = pay_date
+        si.due_date = pay_date
+        si.remarks = f"Work Permit Debris & Admin Retained Fee for Permit #{permit_doc.name} (Flat: {flat_no}) - UPI Ref: {utr}"
 
-    si.run_method("set_missing_values")
-    si.cost_center = cost_center
-    for it in si.items:
-        it.cost_center = cost_center
+        si.append("items", {
+            "item_code": item_code,
+            "qty": 1,
+            "rate": retained_fee,
+            "cost_center": cost_center,
+            "description": f"Work Permit Debris & Admin Fee ({permit_doc.work_type} - Contractor: {permit_doc.contractor_name})"
+        })
 
-    si.insert(ignore_permissions=True)
-    si.submit()
+        si.run_method("set_missing_values")
+        si.cost_center = cost_center
+        for it in si.items:
+            it.cost_center = cost_center
 
-    # 2. Payment Entry (Receipt) for ₹5,000 total collection
-    from erpnext.accounts.doctype.payment_entry.payment_entry import get_payment_entry
+        si.insert(ignore_permissions=True)
+        si.submit()
 
-    bank_gl_acc = f"{details['bank_account_no']} - Central Bank of India - {abbr}"
-    if not frappe.db.exists("Account", bank_gl_acc):
-        cbi_accs = frappe.get_all(
-            "Account",
-            filters={"company": company, "account_type": "Bank", "account_number": details["bank_account_no"]},
-            pluck="name"
-        )
-        if cbi_accs:
-            bank_gl_acc = cbi_accs[0]
-        else:
-            def_bank = frappe.db.get_value("Company", company, "default_bank_account")
-            bank_gl_acc = def_bank if def_bank else frappe.get_all("Account", filters={"company": company, "account_type": "Bank"}, pluck="name")[0]
+        # 2. Payment Entry (Receipt) for ₹5,000 total collection
+        from erpnext.accounts.doctype.payment_entry.payment_entry import get_payment_entry
 
-    pe = get_payment_entry("Sales Invoice", si.name, bank_account=bank_gl_acc)
-    pe.paid_amount = deposit_collected
-    pe.received_amount = deposit_collected
-    pe.mode_of_payment = "UPI"
-    pe.reference_no = utr
-    pe.reference_date = pay_date
-    pe.cost_center = cost_center
-    pe.remarks = f"Work Permit Deposit collected for Permit #{permit_doc.name} (Flat: {flat_no}). ₹1,000 retained, ₹4,000 refundable on debris clearance."
+        bank_gl_acc = f"{details['bank_account_no']} - Central Bank of India - {abbr}"
+        if not frappe.db.exists("Account", bank_gl_acc):
+            cbi_accs = frappe.get_all(
+                "Account",
+                filters={"company": company, "account_type": "Bank", "account_number": details["bank_account_no"]},
+                pluck="name"
+            )
+            if cbi_accs:
+                bank_gl_acc = cbi_accs[0]
+            else:
+                def_bank = frappe.db.get_value("Company", company, "default_bank_account")
+                bank_gl_acc = def_bank if def_bank else frappe.get_all("Account", filters={"company": company, "account_type": "Bank"}, pluck="name")[0]
 
-    pe.insert(ignore_permissions=True)
-    pe.submit()
+        pe = get_payment_entry("Sales Invoice", si.name, bank_account=bank_gl_acc)
+        pe.flags.ignore_permissions = True
+        pe.paid_amount = deposit_collected
+        pe.received_amount = deposit_collected
+        pe.mode_of_payment = "UPI"
+        pe.reference_no = utr
+        pe.reference_date = pay_date
+        pe.cost_center = cost_center
+        pe.remarks = f"Work Permit Deposit collected for Permit #{permit_doc.name} (Flat: {flat_no}). ₹1,000 retained, ₹4,000 refundable on debris clearance."
 
-    return si.name, pe.name
+        pe.insert(ignore_permissions=True)
+        pe.submit()
+
+        return si.name, pe.name
+    finally:
+        if frappe.session.user != original_user:
+            frappe.set_user(original_user)
 
 
 def process_work_permit_refund(permit_doc, refund_utr=None, refund_date=None, refund_amount=4000.0):

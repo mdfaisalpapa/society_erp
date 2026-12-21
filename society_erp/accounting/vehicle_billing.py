@@ -38,55 +38,65 @@ def create_vehicle_sticker_invoice_and_receipt(vehicle_doc):
     if not frappe.db.exists("Item", item_code):
         item_code = "Vehicle RFID Sticker Fee"
 
-    # 1. Create and submit Sales Invoice
-    si = frappe.new_doc("Sales Invoice")
-    si.customer = flat_no
-    si.company = company
-    si.posting_date = pay_date
-    si.due_date = pay_date
-    si.remarks = f"Vehicle RFID Sticker Fee for {vehicle_doc.registration_number} (Flat: {flat_no}) - UPI Ref: {utr}"
-    
-    si.append("items", {
-        "item_code": item_code,
-        "qty": 1,
-        "rate": amount,
-        "cost_center": cost_center,
-        "description": f"Vehicle RFID Sticker Fee ({vehicle_doc.vehicle_type} - {vehicle_doc.registration_number})"
-    })
-    
-    si.run_method("set_missing_values")
-    si.cost_center = cost_center
-    for it in si.items:
-        it.cost_center = cost_center
-    
-    si.insert(ignore_permissions=True)
-    si.submit()
+    original_user = frappe.session.user
+    try:
+        if original_user != "Administrator":
+            frappe.set_user("Administrator")
 
-    # 2. Create and submit Payment Entry (Receipt)
-    from erpnext.accounts.doctype.payment_entry.payment_entry import get_payment_entry
-    
-    # Locate Central Bank of India GL Account for company
-    bank_gl_acc = f"4139313654 - Central Bank of India - {abbr}"
-    if not frappe.db.exists("Account", bank_gl_acc):
-        # Search by account number or Bank type
-        cbi_accs = frappe.get_all(
-            "Account",
-            filters={"company": company, "account_type": "Bank", "account_number": "4139313654"},
-            pluck="name"
-        )
-        if cbi_accs:
-            bank_gl_acc = cbi_accs[0]
-        else:
-            # Fallback to default bank account
-            bank_gl_acc = frappe.get_cached_value("Company", company, "default_bank_account")
+        # 1. Create and submit Sales Invoice
+        si = frappe.new_doc("Sales Invoice")
+        si.flags.ignore_permissions = True
+        si.customer = flat_no
+        si.company = company
+        si.posting_date = pay_date
+        si.due_date = pay_date
+        si.remarks = f"Vehicle RFID Sticker Fee for {vehicle_doc.registration_number} (Flat: {flat_no}) - UPI Ref: {utr}"
+        
+        si.append("items", {
+            "item_code": item_code,
+            "qty": 1,
+            "rate": amount,
+            "cost_center": cost_center,
+            "description": f"Vehicle RFID Sticker Fee ({vehicle_doc.vehicle_type} - {vehicle_doc.registration_number})"
+        })
+        
+        si.run_method("set_missing_values")
+        si.cost_center = cost_center
+        for it in si.items:
+            it.cost_center = cost_center
+        
+        si.insert(ignore_permissions=True)
+        si.submit()
 
-    pe = get_payment_entry("Sales Invoice", si.name, bank_account=bank_gl_acc)
-    pe.mode_of_payment = "UPI" if frappe.db.exists("Mode of Payment", "UPI") else "Wire Transfer"
-    pe.reference_no = utr
-    pe.reference_date = pay_date
-    pe.remarks = f"UPI Payment received for vehicle sticker {vehicle_doc.registration_number} (Flat: {flat_no}) via Central Bank of India"
-    
-    pe.insert(ignore_permissions=True)
-    pe.submit()
+        # 2. Create and submit Payment Entry (Receipt)
+        from erpnext.accounts.doctype.payment_entry.payment_entry import get_payment_entry
+        
+        # Locate Central Bank of India GL Account for company
+        bank_gl_acc = f"4139313654 - Central Bank of India - {abbr}"
+        if not frappe.db.exists("Account", bank_gl_acc):
+            # Search by account number or Bank type
+            cbi_accs = frappe.get_all(
+                "Account",
+                filters={"company": company, "account_type": "Bank", "account_number": "4139313654"},
+                pluck="name"
+            )
+            if cbi_accs:
+                bank_gl_acc = cbi_accs[0]
+            else:
+                # Fallback to default bank account
+                bank_gl_acc = frappe.get_cached_value("Company", company, "default_bank_account")
 
-    return si.name, pe.name
+        pe = get_payment_entry("Sales Invoice", si.name, bank_account=bank_gl_acc)
+        pe.flags.ignore_permissions = True
+        pe.mode_of_payment = "UPI" if frappe.db.exists("Mode of Payment", "UPI") else "Wire Transfer"
+        pe.reference_no = utr
+        pe.reference_date = pay_date
+        pe.remarks = f"UPI Payment received for vehicle sticker {vehicle_doc.registration_number} (Flat: {flat_no}) via Central Bank of India"
+        
+        pe.insert(ignore_permissions=True)
+        pe.submit()
+
+        return si.name, pe.name
+    finally:
+        if frappe.session.user != original_user:
+            frappe.set_user(original_user)
