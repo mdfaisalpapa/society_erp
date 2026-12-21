@@ -98,6 +98,7 @@ def get_context(context):
     # Fetch Banking & UPI settings for vehicle sticker payment
     from frappe.utils import flt
     settings = frappe.get_single("Society ERP Settings")
+    context.enable_application_payments = bool(int(getattr(settings, "enable_application_payments", 0) or 0))
     beneficiary = getattr(settings, "bank_account_beneficiary_name", None) or "Apartment Owners Association"
     account_no = getattr(settings, "bank_account_number", None) or "4139313654"
     ifsc = getattr(settings, "bank_ifsc_code", None) or "CBIN0283135"

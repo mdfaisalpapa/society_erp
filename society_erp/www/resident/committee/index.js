@@ -384,6 +384,8 @@ frappe.ready(function () {
         `;
         let cardsHtml = `<div class="d-block d-md-none">`;
 
+        const paymentsEnabled = Boolean(committeeData && committeeData.enable_application_payments);
+
         items.forEach(v => {
             const isPend = v.approval_status === "Pending";
             const borderClass = isPend ? "border-pending" : (v.approval_status === "Rejected" ? "border-rejected" : "border-approved");
@@ -393,7 +395,9 @@ frappe.ready(function () {
             if (v.noc) docs.push(`<a href="${v.noc}" target="_blank" class="badge badge-light border mr-1">📄 NOC</a>`);
             const docsHtml = docs.length ? docs.join("") : `<span class="text-muted small">None</span>`;
 
-            let payHtml = `<span class="badge badge-secondary">Unpaid / No UTR</span>`;
+            let payHtml = paymentsEnabled
+                ? `<span class="badge badge-secondary">Unpaid / No UTR</span>`
+                : `<span class="badge badge-light border text-muted">No Payment Required</span>`;
             if (v.payment_reference_no) {
                 const isShort = String(v.payment_reference_no).trim().length < 12;
                 payHtml = `
@@ -435,7 +439,7 @@ frappe.ready(function () {
                     </td>
                     <td class="text-right">
                         ${isPend ? `
-                            ${isPaid ? `
+                            ${(isPaid || !paymentsEnabled) ? `
                                 <button type="button" class="btn btn-sm btn-success py-1 px-2 btn-action" data-doctype="Resident Vehicle" data-docname="${v.name}" data-action="Approved" data-title="Approve Vehicle Sticker">
                                     ✅ Approve
                                 </button>
@@ -469,7 +473,7 @@ frappe.ready(function () {
                         <div>🪪 RC Owner: ${escapeHtml(v.registered_owner_name || '-')} (${escapeHtml(v.relationship_to_resident || 'Self')})</div>
                         ${v.family_member_name ? `<div>👨‍👩‍👧 Family Member: <strong>${escapeHtml(v.family_member_name)}</strong> (${escapeHtml(v.family_member_status)})</div>` : ''}
                         ${v.allotted_car_parking && v.allotted_car_parking !== '-' ? `<div>🅿️ Parking: <strong>${escapeHtml(v.allotted_car_parking)}</strong></div>` : ''}
-                        ${v.payment_reference_no ? `<div class="mt-1 text-success">💳 Paid ₹${v.payment_amount || 50} &bull; UTR: <strong>${escapeHtml(v.payment_reference_no)}</strong> (${escapeHtml(v.payment_date || '')})</div>` : '<div class="mt-1 text-danger">⚠️ Unpaid / No UPI Payment details</div>'}
+                        ${v.payment_reference_no ? `<div class="mt-1 text-success">💳 Paid ₹${v.payment_amount || 50} &bull; UTR: <strong>${escapeHtml(v.payment_reference_no)}</strong> (${escapeHtml(v.payment_date || '')})</div>` : (paymentsEnabled ? '<div class="mt-1 text-danger">⚠️ Unpaid / No UPI Payment details</div>' : '')}
                     </div>
                     <div class="mb-2">
                         <small class="text-muted font-weight-bold mr-1">Documents:</small> ${docsHtml}
@@ -485,7 +489,7 @@ frappe.ready(function () {
                     ` : ''}
                     ${isPend ? `
                         <div class="d-flex pt-2 border-top">
-                            ${isPaid ? `
+                            ${(isPaid || !paymentsEnabled) ? `
                                 <button type="button" class="btn btn-success btn-sm flex-grow-1 mr-2 font-weight-bold btn-action" data-doctype="Resident Vehicle" data-docname="${v.name}" data-action="Approved" data-title="Approve Vehicle Registration">
                                     ✅ Approve Sticker
                                 </button>
@@ -539,6 +543,8 @@ frappe.ready(function () {
         `;
         let cardsHtml = `<div class="d-block d-md-none">`;
 
+        const paymentsEnabled = Boolean(committeeData && committeeData.enable_application_payments);
+
         items.forEach(w => {
             const isPend = w.status === "Pending";
             const borderClass = isPend ? "border-pending" : (w.status === "Rejected" ? "border-rejected" : "border-approved");
@@ -557,8 +563,10 @@ frappe.ready(function () {
                         ${w.sales_invoice ? `<div class="text-info mt-1" style="font-size: 10px;"><a href="/api/method/society_erp.resident_portal.download_invoice_pdf?invoice_name=${encodeURIComponent(w.sales_invoice)}" target="_blank">🧾 Admin Inv: ${escapeHtml(w.sales_invoice)}</a></div>` : ''}
                     </div>
                 `;
-            } else {
+            } else if (paymentsEnabled) {
                 depositHtml = `<div class="small text-danger mt-1"><span class="badge badge-secondary">Unpaid Deposit</span></div>`;
+            } else {
+                depositHtml = `<div class="small text-muted mt-1"><span class="badge badge-light border text-muted">No Deposit Required</span></div>`;
             }
 
             if (w.status === "Completed") {
@@ -587,7 +595,7 @@ frappe.ready(function () {
                     </td>
                     <td class="text-right">
                         ${isPend ? `
-                            ${isPaid ? `
+                            ${(isPaid || !paymentsEnabled) ? `
                                 <button type="button" class="btn btn-sm btn-success py-1 px-2 btn-action" data-doctype="Work Permit" data-docname="${w.name}" data-action="Approved" data-title="Approve Work Permit">
                                     ✅ Approve
                                 </button>
@@ -600,11 +608,15 @@ frappe.ready(function () {
                                 ❌ Reject
                             </button>
                         ` : `
-                            ${w.status === 'Approved' ? `
+                            ${w.status === 'Approved' ? (paymentsEnabled ? `
                                 <button type="button" class="btn btn-sm btn-outline-info py-1 px-2 btn-action" data-doctype="Work Permit" data-docname="${w.name}" data-action="Completed" data-title="Complete Work Permit & Process Debris Refund" data-permit-completion="1">
                                     🏁 Complete & Refund
                                 </button>
-                            ` : `<span class="text-muted small">Closed</span>`}
+                            ` : `
+                                <button type="button" class="btn btn-sm btn-outline-info py-1 px-2 btn-action" data-doctype="Work Permit" data-docname="${w.name}" data-action="Completed" data-title="Mark Work Permit Completed">
+                                    🏁 Mark Completed
+                                </button>
+                            `) : `<span class="text-muted small">Closed</span>`}
                         `}
                     </td>
                 </tr>
@@ -625,7 +637,7 @@ frappe.ready(function () {
                     </div>
                     ${isPend ? `
                         <div class="d-flex pt-2 border-top">
-                            ${isPaid ? `
+                            ${(isPaid || !paymentsEnabled) ? `
                                 <button type="button" class="btn btn-success btn-sm flex-grow-1 mr-2 font-weight-bold btn-action" data-doctype="Work Permit" data-docname="${w.name}" data-action="Approved" data-title="Approve Work Permit">
                                     ✅ Approve Permit
                                 </button>
@@ -639,13 +651,19 @@ frappe.ready(function () {
                             </button>
                         </div>
                     ` : `
-                        ${w.status === 'Approved' ? `
+                        ${w.status === 'Approved' ? (paymentsEnabled ? `
                             <div class="pt-2 border-top">
                                 <button type="button" class="btn btn-outline-info btn-sm btn-block font-weight-bold btn-action" data-doctype="Work Permit" data-docname="${w.name}" data-action="Completed" data-title="Complete Work Permit & Process Debris Refund" data-permit-completion="1">
                                     🏁 Complete & Debris Refund
                                 </button>
                             </div>
-                        ` : ''}
+                        ` : `
+                            <div class="pt-2 border-top">
+                                <button type="button" class="btn btn-outline-info btn-sm btn-block font-weight-bold btn-action" data-doctype="Work Permit" data-docname="${w.name}" data-action="Completed" data-title="Mark Work Permit Completed">
+                                    🏁 Mark Completed
+                                </button>
+                            </div>
+                        `) : ''}
                     `}
                 </div>
             `;

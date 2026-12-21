@@ -69,6 +69,7 @@ def get_context(context):
 
     # Banking and UPI details for Work Permit Deposit (₹5,000)
     settings = frappe.get_single("Society ERP Settings")
+    context.enable_application_payments = bool(int(getattr(settings, "enable_application_payments", 0) or 0))
     beneficiary = getattr(settings, "bank_account_beneficiary_name", None) or "Apartment Owners Association"
     account_no = getattr(settings, "bank_account_number", None) or "4139313654"
     ifsc = getattr(settings, "bank_ifsc_code", None) or "CBIN0283135"
@@ -115,8 +116,11 @@ def apply_work_permit(contractor_name, contractor_phone, work_type, start_date, 
     if not start_date or not end_date:
         frappe.throw(_("Start Date and End Date are required."))
 
+    payments_enabled = bool(int(frappe.db.get_single_value("Society ERP Settings", "enable_application_payments") or 0))
     clean_utr = (payment_reference_no or "").strip()
-    if not clean_utr or len(clean_utr) < 5:
+    if payments_enabled and (not clean_utr or len(clean_utr) < 5):
+        frappe.throw(_("Please enter at least the last 5 digits of your UPI Transaction ID / UTR."))
+    elif clean_utr and len(clean_utr) < 5:
         frappe.throw(_("Please enter at least the last 5 digits of your UPI Transaction ID / UTR."))
 
     doc = frappe.new_doc("Work Permit")
@@ -128,17 +132,21 @@ def apply_work_permit(contractor_name, contractor_phone, work_type, start_date, 
     doc.end_date = end_date
     doc.status = "Pending"
     doc.remarks = remarks.strip() if remarks else ""
-    doc.deposit_amount = 5000.0
-    doc.payment_reference_no = clean_utr
-    doc.payment_date = payment_date or today()
-    doc.refund_amount = 4000.0
+    doc.deposit_amount = 5000.0 if (payments_enabled or clean_utr) else 0.0
+    doc.payment_reference_no = clean_utr or None
+    doc.payment_date = (payment_date or today()) if clean_utr else None
+    doc.refund_amount = 4000.0 if (payments_enabled or clean_utr) else 0.0
     doc.debris_cleared = 0
     doc.insert(ignore_permissions=True)
     frappe.db.commit()
 
     return {
         "status": "success",
-        "message": _("Work Permit application submitted successfully with deposit details (Permit ID: {0}).").format(doc.name),
+        "message": (
+            _("Work Permit application submitted successfully with deposit details (Permit ID: {0}).").format(doc.name)
+            if clean_utr
+            else _("Work Permit application submitted successfully (Permit ID: {0}).").format(doc.name)
+        ),
         "name": doc.name,
     }
 

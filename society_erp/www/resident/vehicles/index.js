@@ -324,8 +324,9 @@ frappe.ready(function() {
             return;
         }
 
+        const paymentsEnabled = $('#enable_application_payments').val() === '1';
         let utrNo = ($('#payment_reference_no').val() || '').trim();
-        if (!utrNo || utrNo.length < 5) {
+        if (paymentsEnabled && (!utrNo || utrNo.length < 5)) {
             frappe.msgprint({title: 'Payment Details Missing', message: 'Please enter at least the last 5 digits of the UPI Transaction ID / UTR.', indicator: 'red'});
             return;
         }

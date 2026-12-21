@@ -16,6 +16,7 @@
   "default_maintenance_accounts",
   "portal_features_section",
   "enable_emergency_sos",
+  "enable_application_payments",
   "enabled_portal_tiles",
   "section_break_qrt",
   "qrt_telegram_chat_id",
@@ -88,6 +89,13 @@
    "fieldname": "enable_emergency_sos",
    "fieldtype": "Check",
    "label": "Enable Emergency SOS & Contacts for Residents"
+  },
+  {
+   "default": "0",
+   "description": "When enabled, vehicle sticker and work permit applications require UPI payment/UTR details and trigger auto-billing on committee approval. Disabled by default.",
+   "fieldname": "enable_application_payments",
+   "fieldtype": "Check",
+   "label": "Enable Payment Provision for Vehicle Sticker & Work Permits"
   },
   {
    "default": "",

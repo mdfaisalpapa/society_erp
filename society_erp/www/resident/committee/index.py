@@ -136,6 +136,8 @@ def get_context(context):
     # Emergency SOS feature status and contacts count
     enable_sos = frappe.db.get_single_value("Society ERP Settings", "enable_emergency_sos")
     context.enable_emergency_sos = bool(int(enable_sos)) if enable_sos is not None else True
+    enable_app_payments = frappe.db.get_single_value("Society ERP Settings", "enable_application_payments")
+    context.enable_application_payments = bool(int(enable_app_payments or 0))
     context.emergency_contacts_count = frappe.db.count("Emergency Contact", {"enabled": 1})
 
     # Portal tile master switch configuration (committee specific)
@@ -625,6 +627,8 @@ def get_committee_data(module_type="all"):
 
     enable_sos = frappe.db.get_single_value("Society ERP Settings", "enable_emergency_sos")
     data["enable_emergency_sos"] = bool(int(enable_sos)) if enable_sos is not None else True
+    enable_app_payments = frappe.db.get_single_value("Society ERP Settings", "enable_application_payments")
+    data["enable_application_payments"] = bool(int(enable_app_payments or 0))
     
     from society_erp.www.resident.settings.index import get_tile_settings
     data["tiles"] = get_tile_settings().get("committee", {})
@@ -693,6 +697,7 @@ def update_item_status(doctype, docname, action, remarks=None, payment_reference
     doc = frappe.get_doc(doctype, docname)
     user = frappe.session.user
     comm_name = member_info.get("owner_name") or user
+    payments_enabled = bool(int(frappe.db.get_single_value("Society ERP Settings", "enable_application_payments") or 0))
 
     if doctype == "Tenants":
         if action in ("Verified Physically", "Verified by Bot", "Approved"):
@@ -728,7 +733,7 @@ def update_item_status(doctype, docname, action, remarks=None, payment_reference
                         doc.payment_amount = fee_amt
 
                 utr = (doc.get("payment_reference_no") or "").strip()
-                if not utr:
+                if payments_enabled and not utr:
                     frappe.throw(_("Cannot approve vehicle sticker: UPI Payment UTR / reference is required for approval."))
 
             if action == "Rejected" and not (remarks and remarks.strip()):
@@ -736,8 +741,8 @@ def update_item_status(doctype, docname, action, remarks=None, payment_reference
 
             doc.approval_status = action
             
-            # If approved, auto-generate Sales Invoice & Payment Entry (Receipt) if not already generated
-            if action == "Approved" and not doc.get("sales_invoice"):
+            # If approved and payments enabled, auto-generate Sales Invoice & Payment Entry (Receipt) if not already generated
+            if payments_enabled and action == "Approved" and not doc.get("sales_invoice"):
                 try:
                     from society_erp.accounting.vehicle_billing import create_vehicle_sticker_invoice_and_receipt
                     si_name, pe_name = create_vehicle_sticker_invoice_and_receipt(doc)
@@ -767,11 +772,11 @@ def update_item_status(doctype, docname, action, remarks=None, payment_reference
                         doc.deposit_amount = 5000.0
 
                 utr = (doc.get("payment_reference_no") or "").strip()
-                if not utr:
+                if payments_enabled and not utr:
                     frappe.throw(_("Cannot approve work permit: ₹5,000 Deposit payment UTR / reference is required for approval."))
 
-                # Auto-generate Sales Invoice (₹1,000 retained) & Deposit Payment Entry (₹5,000)
-                if not doc.get("sales_invoice"):
+                # Auto-generate Sales Invoice (₹1,000 retained) & Deposit Payment Entry (₹5,000) when payments enabled
+                if payments_enabled and not doc.get("sales_invoice"):
                     try:
                         from society_erp.accounting.work_permit_billing import create_work_permit_invoice_and_deposit
                         si_name, pe_name = create_work_permit_invoice_and_deposit(doc)
@@ -783,7 +788,7 @@ def update_item_status(doctype, docname, action, remarks=None, payment_reference
             elif action == "Completed":
                 is_cleared = 1 if str(debris_cleared).lower() in ("1", "true", "yes") else 0
                 doc.debris_cleared = is_cleared
-                if is_cleared and not doc.get("refund_payment_entry"):
+                if payments_enabled and is_cleared and not doc.get("refund_payment_entry"):
                     clean_ref_utr = (refund_reference_no or "").strip()
                     if clean_ref_utr and len(clean_ref_utr) < 5:
                         frappe.throw(_("Please enter at least the last 5 digits of the refund UPI transaction ID / UTR."))

@@ -287,6 +287,7 @@
                     </div>
                     <div class="modal-body p-4">
                         <form id="form-work-permit">
+                            <input type="hidden" id="enable_application_payments" value="{{ 1 if enable_application_payments else 0 }}">
                             <div class="row">
                                 <div class="col-md-7 form-group mb-3">
                                     <label for="permit-contractor" class="font-weight-bold small text-dark">Agency / Contractor Name *</label>
@@ -323,6 +324,7 @@
                                 <textarea class="form-control" id="permit-remarks" rows="2" placeholder="Describe the planned work scope, number of workers, etc."></textarea>
                             </div>
 
+                            {% if enable_application_payments %}
                             <!-- UPI Deposit Payment Card (₹5,000) -->
                             <div class="card p-3 mb-3 bg-light border">
                                 <div class="row align-items-center mb-2">
@@ -369,6 +371,7 @@
                                     </div>
                                 </div>
                             </div>
+                            {% endif %}
 
                             <div class="alert alert-info py-2 px-3 small mb-3">
                                 <div>ℹ️ <strong>Working Hours:</strong> 09:30 AM to 06:00 PM &bull; <strong>No work on Sundays &amp; Holidays.</strong></div>
@@ -567,7 +570,8 @@ frappe.ready(function() {
             return;
         }
 
-        if (!paymentUtr || paymentUtr.length < 5) {
+        const paymentsEnabled = $("#enable_application_payments").val() === "1";
+        if (paymentsEnabled && (!paymentUtr || paymentUtr.length < 5)) {
             frappe.msgprint({ title: __("Deposit Payment Required"), message: __("Please enter at least the last 5 digits of your UPI transaction ID / UTR for the ₹5,000 deposit."), indicator: "red" });
             $("#permit_payment_utr").focus();
             return;

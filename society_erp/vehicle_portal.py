@@ -338,13 +338,17 @@ def register_vehicle(
             parking_slot = ""
             open_parking_msg = "Assigned to Open Parking (Unreserved)"
             remarks = open_parking_msg if not remarks else f"{remarks} - {open_parking_msg}"
+    payments_enabled = bool(int(frappe.db.get_single_value("Society ERP Settings", "enable_application_payments") or 0))
     clean_utr = (payment_reference_no or "").strip()
-    if not clean_utr:
-        frappe.throw("UPI Transaction ID / UTR (or last 5 digits) is mandatory for vehicle sticker registration.")
-    if len(clean_utr) < 5:
+    if payments_enabled:
+        if not clean_utr:
+            frappe.throw("UPI Transaction ID / UTR (or last 5 digits) is mandatory for vehicle sticker registration.")
+        if len(clean_utr) < 5:
+            frappe.throw("Please enter at least the last 5 digits of your UPI Transaction ID / UTR.")
+    elif clean_utr and len(clean_utr) < 5:
         frappe.throw("Please enter at least the last 5 digits of your UPI Transaction ID / UTR.")
 
-    fee_amount = flt(frappe.db.get_single_value("Society ERP Settings", "vehicle_sticker_fee") or 50.0)
+    fee_amount = flt(frappe.db.get_single_value("Society ERP Settings", "vehicle_sticker_fee") or 50.0) if (payments_enabled or clean_utr) else 0.0
 
     doc = frappe.get_doc({
         "doctype": "Resident Vehicle",
@@ -367,8 +371,8 @@ def register_vehicle(
         "rc_copy": rc_copy,
         "noc": noc if noc_required else None,
         "parking_slot": parking_slot,
-        "payment_reference_no": clean_utr,
-        "payment_date": payment_date or frappe.utils.today(),
+        "payment_reference_no": clean_utr or None,
+        "payment_date": (payment_date or frappe.utils.today()) if clean_utr else None,
         "payment_amount": fee_amount,
         "active": 0,
         "approval_status": "Pending",
@@ -625,8 +629,11 @@ def resubmit_rejected_vehicle(
         if not model_doc or not make or model_doc.make != make:
             frappe.throw("The selected model does not belong to the selected make.")
 
+    payments_enabled = bool(int(frappe.db.get_single_value("Society ERP Settings", "enable_application_payments") or 0))
     clean_utr = (payment_reference_no or "").strip()
-    if not clean_utr or len(clean_utr) < 5:
+    if payments_enabled and (not clean_utr or len(clean_utr) < 5):
+        frappe.throw("Please enter at least the last 5 digits of your UPI Transaction ID / UTR.")
+    elif clean_utr and len(clean_utr) < 5:
         frappe.throw("Please enter at least the last 5 digits of your UPI Transaction ID / UTR.")
 
     parking_slot = doc.parking_slot
@@ -649,10 +656,11 @@ def resubmit_rejected_vehicle(
     doc.rc_copy = final_rc
     doc.noc = final_noc if noc_required else None
     doc.parking_slot = parking_slot
-    doc.payment_reference_no = clean_utr
-    doc.payment_date = payment_date or doc.payment_date or frappe.utils.today()
-    if not doc.payment_amount:
-        doc.payment_amount = flt(frappe.db.get_single_value("Society ERP Settings", "vehicle_sticker_fee") or 50.0)
+    if clean_utr:
+        doc.payment_reference_no = clean_utr
+        doc.payment_date = payment_date or doc.payment_date or frappe.utils.today()
+        if not doc.payment_amount:
+            doc.payment_amount = flt(frappe.db.get_single_value("Society ERP Settings", "vehicle_sticker_fee") or 50.0)
     doc.approval_status = "Pending"
     doc.active = 0
     resub_note = f"[{frappe.utils.today()}] Resident resubmitted application"

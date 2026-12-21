@@ -80,6 +80,7 @@
         <!-- Hidden values for JS validation -->
         <input type="hidden" id="car_eligible" value="{{ car_eligible }}">
         <input type="hidden" id="bike_eligible" value="{{ bike_eligible }}">
+        <input type="hidden" id="enable_application_payments" value="{{ 1 if enable_application_payments else 0 }}">
 
         <!-- Eligibility Banner -->
         <div class="alert alert-info">
@@ -347,6 +348,7 @@
                         </div>
                     </div>
 
+                    {% if enable_application_payments %}
                     <!-- UPI Payment Section -->
                     <div class="card bg-light border p-3 my-3" style="border-radius: 8px;">
                         <div class="row align-items-center">
@@ -398,6 +400,7 @@
                             </div>
                         </div>
                     </div>
+                    {% endif %}
 
                     <button type="submit" class="btn btn-primary btn-block mt-3" id="btn-submit">Submit Registration</button>
                 </form>
