@@ -190,7 +190,7 @@ frappe.ready(function () {
             ${c.draft_pdf ? `<a href="${esc(c.draft_pdf)}" target="_blank" class="btn btn-sm btn-outline-primary">Draft PDF</a>` : ""}
             ${c.final_pdf ? `<a href="${esc(c.final_pdf)}" target="_blank" class="btn btn-sm btn-outline-success">Final PDF</a>` : ""}
             ${c.final_pdf_sha256 ? `<span class="badge badge-light border byelaw-sha-pill px-2 py-1">SHA-256: ${esc(c.final_pdf_sha256)}</span>` : ""}
-            ${c.final_adoption_poll ? `<a href="/vote?poll=${encodeURIComponent(c.final_adoption_poll)}" class="btn btn-sm btn-primary">Final Adoption Poll</a>` : ""}
+            ${c.final_adoption_poll ? `<a href="/consensus-vote?poll=${encodeURIComponent(c.final_adoption_poll)}" class="btn btn-sm btn-primary">Final Adoption Poll</a>` : ""}
           </div>
           <div class="mt-2 small text-muted">
             <strong>Change Legend:</strong>
