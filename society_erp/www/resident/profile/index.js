@@ -379,4 +379,38 @@ frappe.ready(function() {
             setTimeout(() => $inputEmail.focus(), 300);
         }, 350);
     }
+
+    // Download Flat Details PDF without navigating away from the profile page
+    $(document).on('click', '.btn-download-flat-pdf', async function(e) {
+        e.preventDefault();
+        const $btn = $(this);
+        const url = $btn.attr('href');
+        const flat = $btn.data('flat') || 'Flat';
+        const origHtml = $btn.html();
+
+        $btn.addClass('disabled').css('pointer-events', 'none').html('Downloading…');
+        try {
+            const resp = await fetch(url, { method: 'GET', credentials: 'same-origin' });
+            if (!resp.ok) {
+                throw new Error('Could not generate PDF. Please try again.');
+            }
+            const blob = await resp.blob();
+            const objUrl = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = objUrl;
+            a.download = `Flat_Details_${flat}.pdf`;
+            document.body.appendChild(a);
+            a.click();
+            a.remove();
+            setTimeout(() => URL.revokeObjectURL(objUrl), 2000);
+        } catch (err) {
+            frappe.msgprint({
+                title: __('Download Failed'),
+                indicator: 'red',
+                message: (err && err.message) ? err.message : __('Could not download the PDF.')
+            });
+        } finally {
+            $btn.removeClass('disabled').css('pointer-events', '').html(origHtml);
+        }
+    });
 });

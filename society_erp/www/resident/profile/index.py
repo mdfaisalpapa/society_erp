@@ -566,7 +566,7 @@ def download_flat_details_pdf(flat=None):
     Property Tax No, Owner details, Corpus fund contribution, Parking slots).
     """
     from frappe.utils.pdf import get_pdf
-    from frappe.utils import format_date, today, flt, fmt_money
+    from frappe.utils import format_date, today, flt, fmt_money, get_url
 
     user = frappe.session.user
     user_email = (user or "").strip().lower()
@@ -602,6 +602,7 @@ def download_flat_details_pdf(flat=None):
     tax_no = (flat_doc.get("custom_property_tax_no") or flat_doc.get("property_tax_no") or "-") if flat_doc else "-"
 
     # Fetch registered owner details
+    profile_url = get_url("/resident/profile")
     owner_records = frappe.get_all(
         "Owners",
         filters={"flat": flat, "active": 1},
@@ -802,7 +803,8 @@ def download_flat_details_pdf(flat=None):
         </table>
 
         <div class="footer">
-            This document is generated digitally from Kendriya Vihar Phase-3 Society ERP for resident records and administrative reference.
+            This document is generated digitally from Kendriya Vihar Phase-3 Society ERP for resident records and administrative reference.<br>
+            <a href="{profile_url}" style="display:inline-block; margin-top:8px; padding:5px 12px; background-color:#2563eb; color:#ffffff; text-decoration:none; border-radius:4px; font-weight:bold; font-size:10px;">&#8592; Back to Flat &amp; Ownership Profile</a>
         </div>
     </body>
     </html>
@@ -814,4 +816,6 @@ def download_flat_details_pdf(flat=None):
     frappe.response["filename"] = filename
     frappe.response["filecontent"] = pdf_content
     frappe.response["type"] = "download"
+    frappe.response["content_type"] = "application/pdf"
+    frappe.response["display_content_as"] = "attachment"
 
