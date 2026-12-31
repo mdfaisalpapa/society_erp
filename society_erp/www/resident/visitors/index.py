@@ -85,8 +85,9 @@ def generate_visitor_pass(visitor_name, entry_type="Pre-Approved", purpose="Gues
     allowed_entry_types = ("Pre-Approved", "Delivery", "Service Staff")
     clean_entry_type = entry_type if entry_type in allowed_entry_types else "Pre-Approved"
 
-    # Passcode generation: Flat without spaces + 4 random digits e.g. TA1-1001-4921
-    passcode = f"{flat.replace(' ', '')}-{random.randint(1000, 9999)}"
+    # Passcode generation: Flat without spaces + 6 CSPRNG digits
+    import secrets
+    passcode = f"{flat.replace(' ', '')}-{100000 + secrets.randbelow(900000)}"
 
     doc = frappe.get_doc({
         "doctype": "Visitor Log",

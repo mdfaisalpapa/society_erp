@@ -231,8 +231,9 @@ def send_mobile_update_otp(new_mobile):
     if existing_user:
         frappe.throw(_("Mobile number {0} is already registered to another user account ({1}).").format(valid_mobile, existing_user))
 
-    # Generate 6-digit numeric OTP
-    otp = f"{random.randint(100000, 999999)}"
+    # Generate cryptographically strong 6-digit numeric OTP
+    import secrets
+    otp = f"{secrets.randbelow(1000000):06d}"
 
     # Cache OTP for 10 minutes (600 seconds)
     cache_key = f"mobile_update_otp:{user}"
@@ -241,6 +242,7 @@ def send_mobile_update_otp(new_mobile):
         {"otp": str(otp), "new_mobile": valid_mobile},
         expires_in_sec=600,
     )
+    frappe.cache().delete_value(f"mobile_update_otp_attempts:{user}")
     # Also index by new_mobile for incoming WhatsApp bot message
     clean_10 = valid_mobile[-10:]
     frappe.cache().set_value(
@@ -323,11 +325,20 @@ def verify_and_update_mobile(new_mobile, otp):
     if not cached_data:
         frappe.throw(_("The OTP has expired or was not requested. Please request a new OTP."))
 
+    import hmac
+    attempts_key = f"mobile_update_otp_attempts:{user}"
+    attempts = int(frappe.cache().get_value(attempts_key) or 0)
+    if attempts >= 5:
+        frappe.cache().delete_value(cache_key)
+        frappe.throw(_("Too many failed attempts. Please request a new OTP."))
+
     expected_otp = str(cached_data.get("otp", "")).strip()
     cached_mobile = cached_data.get("new_mobile")
 
-    if str(otp).strip() != expected_otp:
+    if not hmac.compare_digest(str(otp).strip(), expected_otp):
+        frappe.cache().set_value(attempts_key, attempts + 1, expires_in_sec=600)
         frappe.throw(_("Invalid OTP. Please check the code sent to your email and try again."))
+    frappe.cache().delete_value(attempts_key)
 
     # Valid mobile to apply
     target_mobile = cached_mobile or _validate_mobile_number(new_mobile)
@@ -405,8 +416,9 @@ def send_email_update_otp(new_email):
     if valid_new_email == user.strip().lower():
         frappe.throw(_("The new email is the same as your current registered email."))
 
-    # Generate 6-digit OTP
-    otp = f"{random.randint(100000, 999999)}"
+    # Generate cryptographically strong 6-digit OTP
+    import secrets
+    otp = f"{secrets.randbelow(1000000):06d}"
 
     # Cache OTP for 5 minutes (300 seconds)
     cache_key = f"email_update_otp:{user}"
@@ -415,6 +427,7 @@ def send_email_update_otp(new_email):
         {"otp": str(otp), "new_email": valid_new_email},
         expires_in_sec=300,
     )
+    frappe.cache().delete_value(f"email_update_otp_attempts:{user}")
 
     # Format email verification message to the NEW email
     subject = _("Verify Your New Email - KVC3 AoA Portal")
@@ -482,11 +495,20 @@ def verify_and_update_email(new_email, otp):
     if not cached_data:
         frappe.throw(_("The OTP has expired or was not requested. Please request a new OTP."))
 
+    import hmac
+    attempts_key = f"email_update_otp_attempts:{user}"
+    attempts = int(frappe.cache().get_value(attempts_key) or 0)
+    if attempts >= 5:
+        frappe.cache().delete_value(cache_key)
+        frappe.throw(_("Too many failed attempts. Please request a new OTP."))
+
     expected_otp = str(cached_data.get("otp", "")).strip()
     target_email = (cached_data.get("new_email") or new_email or "").strip().lower()
 
-    if str(otp).strip() != expected_otp:
+    if not hmac.compare_digest(str(otp).strip(), expected_otp):
+        frappe.cache().set_value(attempts_key, attempts + 1, expires_in_sec=300)
         frappe.throw(_("Invalid OTP. Please check the code sent to your new email and try again."))
+    frappe.cache().delete_value(attempts_key)
 
     frappe.flags.allow_email_relink = True
 

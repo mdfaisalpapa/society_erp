@@ -4,6 +4,8 @@ import io
 @frappe.whitelist(allow_guest=True)
 def generate_qr(passcode):
     """Generates a QR code image on the fly for WhatsApp unfurling."""
+    from society_erp.api.utils import check_rate_limit, get_client_ip
+    check_rate_limit(f"qr:{get_client_ip()}", limit=30, window_sec=60)
     if not passcode:
         frappe.throw("Passcode is required")
         

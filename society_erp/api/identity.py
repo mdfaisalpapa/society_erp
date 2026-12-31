@@ -1,22 +1,25 @@
 import frappe
 from frappe import _
 from society_erp.resident_portal import get_verified_owner_records
-from society_erp.api.utils import portal_api
+from society_erp.api.utils import check_rate_limit, portal_api, require_bot_hmac
 
 
 @frappe.whitelist(allow_guest=True)
 @portal_api
-def resolve_chat_user(channel: str, channel_user_id: str, phone_number: str = None) -> dict:
+def resolve_chat_user(channel: str, channel_user_id: str, phone_number: str = None, phone_verified: int = 0) -> dict:
     """
-    Called by universal_chatbot to identify and authenticate incoming messages.
-    If phone_number is provided (e.g. via 1-click Contact Sharing), automatically links
-    and verifies the resident if found in Owners or Tenants.
+    Called by the HMAC-authenticated chatbot backend to identify incoming messages.
+    Phone-based auto-linking and mobile verification are ONLY performed when
+    phone_verified=1 (platform-verified contact share).
 
     :param channel: 'Telegram' or 'WhatsApp'
     :param channel_user_id: Telegram chat_id or WhatsApp phone number
     :param phone_number: Verified phone number shared by user
+    :param phone_verified: Set to 1 only when verified by the messaging platform
     :return: Clean JSON payload with resident profile context or unauthenticated status
     """
+    require_bot_hmac()
+
     if not channel or not channel_user_id:
         return {
             "authenticated": False,
@@ -27,19 +30,21 @@ def resolve_chat_user(channel: str, channel_user_id: str, phone_number: str = No
     channel_lower = (channel or "").strip().lower()
     channel_norm = "WhatsApp" if channel_lower in ("whatsapp", "wa") else ("Telegram" if channel_lower in ("telegram", "tg") else channel.strip().capitalize())
     user_id_norm = str(channel_user_id).strip()
+    check_rate_limit(f"resolve:{channel_norm}:{user_id_norm}", limit=30, window_sec=60)
 
-    # Clean phone if provided or from WhatsApp user ID
+    # Clean phone ONLY when verified by the platform via HMAC-authenticated backend
+    is_verified = int(phone_verified or 0) == 1
     clean_phone = None
-    if phone_number:
+    if is_verified and phone_number:
         clean_phone = "".join(c for c in str(phone_number) if c.isdigit())
-    elif channel_norm == "WhatsApp":
+    elif is_verified and channel_norm == "WhatsApp":
         clean_phone = "".join(c for c in str(channel_user_id) if c.isdigit())
 
     if clean_phone and len(clean_phone) > 10:
         clean_phone = clean_phone[-10:]
 
-    # Auto-verify mobile for incoming WhatsApp/Telegram activity
-    if clean_phone:
+    # Auto-verify mobile ONLY when platform-verified
+    if is_verified and clean_phone:
         from society_erp.account_management import mark_mobile_verified
         mark_mobile_verified(clean_phone)
 
@@ -173,9 +178,10 @@ def resolve_chat_user(channel: str, channel_user_id: str, phone_number: str = No
 def logout_chat_user(channel: str, channel_user_id: str) -> dict:
     """
     Unlinks and logs out a chat account from Society ERP.
-    Deleting the Channel Identity ensures that future queries will require
-    the resident to Share Contact again to log back in.
+    Requires HMAC authentication from the trusted chatbot backend.
     """
+    require_bot_hmac()
+
     if not channel or not channel_user_id:
         return {"success": False, "message": "Missing channel or channel_user_id"}
 
@@ -234,6 +240,8 @@ def whois_chat_user(
     2. Bot self-identification check (is_bot = True)
     3. Query by flat number or phone number (e.g. /whois TC2-411)
     """
+    require_bot_hmac()
+
     if is_bot:
         return {
             "found": True,

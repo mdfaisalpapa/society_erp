@@ -134,9 +134,10 @@ def create_bot_user_and_role():
     if role_name not in [r.role for r in bot_user.roles]:
         bot_user.add_roles(role_name)
         
-    # 4. Generate API Keys using Frappe's hash generator
-    api_secret = frappe.generate_hash(length=15)
-    api_key = frappe.generate_hash(length=15)
+    # 4. Generate cryptographically strong API Keys (256 bits)
+    import secrets
+    api_secret = secrets.token_urlsafe(32)
+    api_key = secrets.token_urlsafe(32)
     
     bot_user.api_key = api_key
     bot_user.api_secret = api_secret

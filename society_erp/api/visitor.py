@@ -57,7 +57,8 @@ def preapprove_visitor(visitor_name: str, purpose: str = "Guest", days_valid: in
     expected_date = target_date.strftime("%Y-%m-%d")
     end_date = (target_date + timedelta(days=max(1, int(days_valid)) - 1)).strftime("%Y-%m-%d")
     
-    passcode = f"{flat.replace(' ', '')}-{random.randint(1000, 9999)}"
+    import secrets
+    passcode = f"{flat.replace(' ', '')}-{100000 + secrets.randbelow(900000)}"
 
     doc = frappe.get_doc({
         "doctype": "Visitor Log",

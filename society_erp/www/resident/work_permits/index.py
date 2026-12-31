@@ -165,8 +165,9 @@ def add_worker_pass(work_permit, worker_name, worker_phone=None):
     if not w_name:
         frappe.throw(_("Worker Name is required."))
 
-    # Generate 6-digit gate passcode e.g. WP-4821
-    passcode = f"WP-{random.randint(1000, 9999)}"
+    # Generate 6-digit CSPRNG gate passcode
+    import secrets
+    passcode = f"WP-{100000 + secrets.randbelow(900000)}"
 
     doc = frappe.get_doc({
         "doctype": "Worker Pass",
